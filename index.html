@@ -103,6 +103,9 @@ input[type=number]{font-family:var(--f-num)}
 .sugg mark{background:none;color:var(--accent);font-weight:700}
 .drugcard{display:grid;gap:10px}
 .drugcard .nm{font-size:1.2rem;font-weight:700}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.pill{font-size:.72rem;font-weight:700;border-radius:999px;padding:2px 9px;background:#eef2f1;color:#3d4b48}
+.pill.sen{background:#e3edff;color:#2b4bb3}.pill.ge{background:#e2f5ee;color:#0d6b5c}.pill.kei{background:#fff1e0;color:#a35a00}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{font-size:.8rem;border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--surface);color:var(--ink);cursor:pointer;font-family:inherit}
 
@@ -168,7 +171,7 @@ th{color:var(--muted);font-weight:700;font-size:.78rem}
     <div id="drugcard" class="drugcard" hidden></div>
     <div id="recentWrap" hidden><h3>最近の検索</h3><div class="chips" id="recent"></div></div>
   </div>
-  <p class="src"><span id="dataNote">製品データを読み込み中…</span>。リンク先は PMDA 医療用医薬品情報検索の添付文書PDFと、PMDA掲載のインタビューフォームPDFです。</p>
+  <p class="src"><span id="dataNote">製品データを読み込み中…</span>。品目は厚生労働省「薬価基準収載品目リスト」、リンク先は PMDA 医療用医薬品情報検索の添付文書PDF・インタビューフォームPDFです。</p>
 </section>
 
 <!-- ============ 2. PEDIATRIC ============ -->
@@ -339,11 +342,12 @@ function buildIndex() {
     const name = toKata(pr[0]), gen = toKata(pr[1]);
     const extra = [];
     for (const [an, ar] of ALIASES) if (name.startsWith(an) || gen.startsWith(an)) extra.push(ar);
-    const ny = toKata(yomi(pr[0]));
-    return { pr, name, ny, gen, all: [name, ny, gen, toKata(yomi(pr[1])), toKata(pr[2]), toKata(yomi(pr[2])), ...extra].join("|"), extra };
+    const pre = pr[7] ? toKata(pr[7]) : "";
+    const ny = pre ? pre.split("|")[0] : toKata(yomi(pr[0]));
+    return { pr, name, ny, gen, all: [name, toKata(yomi(pr[0])), gen, toKata(yomi(pr[1])), toKata(pr[2]), toKata(yomi(pr[2])), pre, ...extra].join("|"), extra };
   });
 }
-fetch("pmda.json").then(r => r.json()).then(j => { PRODUCTS = j.items; PMDA_DATE = j.date; buildIndex(); $("#dataNote").textContent = "収載 " + PRODUCTS.length.toLocaleString() + " 製品（PMDA " + PMDA_DATE + " 時点）"; if ($("#q").value.trim()) renderSugg(); })
+fetch("pmda.json").then(r => r.json()).then(j => { PRODUCTS = j.items; PMDA_DATE = j.date; buildIndex(); $("#dataNote").textContent = "薬価基準収載 全" + PRODUCTS.length.toLocaleString() + " 品目（" + PMDA_DATE + "）"; if ($("#q").value.trim()) renderSugg(); })
   .catch(() => { $("#dataNote").textContent = "製品データを読み込めませんでした。候補なしで検索できます。"; });
 let suggIdx = -1, suggList = [];
 // 空白区切りの各語がすべて含まれる製品を返す（ひらがな・カタカナ・半角/全角を区別しない）
@@ -356,7 +360,7 @@ function search(q) {
     const s = d.name.startsWith(f) || d.ny.startsWith(f) || d.extra.some(x => x.startsWith(f)) ? 0 : d.gen.startsWith(f) ? 1 : 2;
     out.push({ d, s });
   }
-  return out.sort((a, b) => a.s - b.s || (a.d.pr[0].includes("「") - b.d.pr[0].includes("「")) || a.d.pr[0].length - b.d.pr[0].length).slice(0, 40).map(x => x.d.pr);
+  return out.sort((a, b) => a.s - b.s || (!a.d.pr[2] - !b.d.pr[2]) || (a.d.pr[0].includes("「") - b.d.pr[0].includes("「")) || a.d.pr[0].length - b.d.pr[0].length).slice(0, 40).map(x => x.d.pr);
 }
 // 表示文字列の中で各語に一致する部分を強調（読みでの一致は強調しない）
 function hl(text, q) {
@@ -379,7 +383,7 @@ function renderSugg() {
   if (!q.trim()) { ul.hidden = true; return; }
   suggList.forEach((pr, i) => {
     const li = el("li", { role: "option", "aria-selected": String(i === suggIdx), onmousedown: e => { e.preventDefault(); pick(pr); } });
-    li.append(el("span", {}, hl(pr[0], q)), el("small", {}, hl(pr[1], q), el("br"), pr[2]));
+    li.append(el("span", {}, hl(pr[0], q)), el("small", {}, hl(pr[1], q), el("br"), pr[2] || "統一名収載品（各社製品）"));
     ul.append(li);
   });
   const free = el("li", { role: "option", "aria-selected": String(suggIdx === suggList.length), onmousedown: e => { e.preventDefault(); pickFree(q.trim()); } });
@@ -407,18 +411,29 @@ function pedLink(card, name, generic) {
   if (hit) card.append(el("div", { class: "row" }, el("button", { class: "btn ghost small", onclick: () => { $("#pDrug").value = hit.id; onDrugChange(); showView("ped"); } }, "小児用量計算を開く")));
 }
 function pick(pr) {
-  const [n, g, c, pid, d, ifs, gc] = pr;
+  const [n, g, c, pid, d, ifs, gc, , kind, price, keika, note] = pr;
   $("#sugg").hidden = true; $("#q").value = n; syncClear();
   const card = $("#drugcard"); card.replaceChildren(); card.hidden = false;
-  card.append(el("div", {}, el("div", { class: "nm", text: n }), el("div", { class: "lead", text: "一般名：" + g }), el("div", { class: "src", text: c })));
-  const row = el("div", { class: "row" }, ext("btn", PMDA + "ResultDataSetPDF/" + pid, "添付文書 PDF"));
-  ifs.forEach((u, i) => row.append(ext("btn", u, ifs.length > 1 ? "IF PDF " + (i + 1) : "インタビューフォーム PDF")));
-  if (!ifs.length) row.append(el("span", { class: "src", text: "IFはPMDA未掲載（メーカーサイトで公開）" }), ext("btn ghost small", gq(n.split("／")[0] + " インタビューフォーム"), "IFをWebで探す"));
-  card.append(row);
-  card.append(el("div", { class: "row" }, ext("btn ghost small", PMDA + "GeneralList/" + gc, "PMDAの最新版一覧（" + g + "）")));
-  card.append(el("p", { class: "src", style: "margin:0", text: "添付文書 " + d + " 版へのリンクです。改訂後にPDFが開けない場合は「PMDAの最新版一覧」から開いてください。" }));
+  const meta = el("div", { class: "meta" });
+  if (kind === 1) meta.append(el("span", { class: "pill sen", text: "先発品" }));
+  if (kind === 2) meta.append(el("span", { class: "pill ge", text: "後発品" }));
+  if (price != null) meta.append(el("span", { class: "pill", text: "薬価 " + price + " 円" }));
+  if (keika) meta.append(el("span", { class: "pill kei", text: "経過措置 " + keika.replaceAll("-", "/") + " まで" }));
+  if (note) meta.append(el("span", { class: "pill", text: note }));
+  card.append(el("div", {}, el("div", { class: "nm", text: n }), el("div", { class: "lead", text: "一般名：" + g }), el("div", { class: "src", text: c || "統一名収載品（各社の製品が該当）" }), meta));
+  const list = ext(pid ? "btn ghost small" : "btn", PMDA + "GeneralList/" + gc, pid ? "PMDAの最新版一覧（" + g + "）" : "PMDAで添付文書・IFを開く（" + g + "）");
+  if (pid) {
+    const row = el("div", { class: "row" }, ext("btn", PMDA + "ResultDataSetPDF/" + pid, "添付文書 PDF"));
+    ifs.forEach((u, i) => row.append(ext("btn", u, ifs.length > 1 ? "IF PDF " + (i + 1) : "インタビューフォーム PDF")));
+    if (!ifs.length) row.append(el("span", { class: "src", text: "IFはPMDA未掲載（メーカーサイトで公開）" }), ext("btn ghost small", gq(n + " インタビューフォーム"), "IFをWebで探す"));
+    card.append(row, el("div", { class: "row" }, list));
+    card.append(el("p", { class: "src", style: "margin:0", text: "添付文書 " + d + " 版へのリンクです。改訂後にPDFが開けない場合は「PMDAの最新版一覧」から開いてください。" }));
+  } else {
+    card.append(el("div", { class: "row" }, list));
+    card.append(el("p", { class: "src", style: "margin:0", text: c ? "この品目はPDFへの直接リンクを特定できませんでした。PMDAの一覧から該当製品を開いてください。" : "統一名（一般名）で収載されている品目です。PMDAの一覧から該当する製品を開いてください。" }));
+  }
   pedLink(card, n, g);
-  saveRecent({ n, pid });
+  saveRecent({ n, c });
 }
 function pickFree(q) {
   $("#sugg").hidden = true;
@@ -426,11 +441,11 @@ function pickFree(q) {
   card.append(el("div", { class: "nm", text: q }), el("p", { class: "lead", text: "収載データにない名称です。Webで探します。" }));
   card.append(el("div", { class: "row" }, ext("btn", gq("site:pmda.go.jp " + q + " 添付文書"), "添付文書を探す"), ext("btn ghost", gq(q + " インタビューフォーム filetype:pdf"), "インタビューフォームを探す")));
 }
-function saveRecent(r) { let rec = store.get("rx-recent2", []).filter(x => x.pid !== r.pid); rec.unshift(r); store.set("rx-recent2", rec.slice(0, 10)); renderRecent(); }
+function saveRecent(r) { let rec = store.get("rx-recent3", []).filter(x => !(x.n === r.n && x.c === r.c)); rec.unshift(r); store.set("rx-recent3", rec.slice(0, 10)); renderRecent(); }
 function renderRecent() {
-  const rec = store.get("rx-recent2", []), box = $("#recent"); box.replaceChildren();
+  const rec = store.get("rx-recent3", []), box = $("#recent"); box.replaceChildren();
   $("#recentWrap").hidden = !rec.length;
-  rec.forEach(r => box.append(el("button", { class: "chip", text: r.n.split("／")[0], onclick: () => { const pr = PRODUCTS.find(x => x[3] === r.pid); if (pr) pick(pr); } })));
+  rec.forEach(r => box.append(el("button", { class: "chip", text: r.n.split("／")[0], onclick: () => { const pr = PRODUCTS.find(x => x[0] === r.n && x[2] === r.c); if (pr) pick(pr); } })));
 }
 
 /* =========================================================

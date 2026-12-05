@@ -22,7 +22,12 @@
 | tools/ | pmda.json を作り直すためのスクリプト |
 
 ## 更新
-- 添付文書の改訂で PDF リンクが古くなるため、定期的に `tools/` で pmda.json を作り直して置き換える。
+- 品目は厚生労働省「薬価基準収載品目リスト」（約1.26万品目）、PDF リンクは PMDA の成分別一覧ページ（GeneralList/7桁コード）から取得。
+- 薬価改定・新規収載や添付文書の改訂に合わせて、定期的に pmda.json を作り直す。
+  1. 厚労省のページから内用薬・注射薬・外用薬・歯科用薬剤の Excel を取得
+  2. `python3 tools/mhlw_to_json.py *.xlsx` → mhlw.json と codes.txt
+  3. `mkdir gl && xargs -P 3 -n 1 tools/fetch_generallist.sh < codes.txt`（PMDA の一覧ページを取得、約1時間）
+  4. `pip install openpyxl pykakasi && python3 tools/build_all.py "薬価 YYYY/MM/DD 適用・PMDA YYYY/MM/DD 取得"` → pmda_all.json を pmda.json として置き換え
 - index.html などを変えたときは `sw.js` の `VERSION` を上げると、利用者の端末に新しい版が届く。
 
 ## 注意
