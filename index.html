@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d6b5c" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#18201e" media="(prefers-color-scheme: dark)">
+<meta name="description" content="薬剤師向け：添付文書・IF検索、小児用量計算、医療用麻薬の組成作成・換算">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Rx">
+<title>Rx ワークベンチ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: one narrow working column, sticky tab rail on top; results read like a dispensing label */
+:root{
+  --bg:#f3f5f4; --surface:#ffffff; --sunk:#e8ecea; --ink:#17211e; --muted:#5b6964; --line:#cdd6d2;
+  --accent:#0d6b5c; --accent-ink:#ffffff; --accent-soft:#d9efe9;
+  --ok:#1d7a3e; --ok-bg:#e1f3e6; --warn:#8a5a00; --warn-bg:#fbefd2; --bad:#b3261e; --bad-bg:#fbe3e1; --info-bg:#e6eef7; --info:#24507a;
+  --f-body:"BIZ UDPGothic","Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1514; --surface:#18201e; --sunk:#202a27; --ink:#e4ece9; --muted:#9aaaa4; --line:#2f3b38;
+  --accent:#4cc2a9; --accent-ink:#062520; --accent-soft:#173a33;
+  --ok:#6fd08f; --ok-bg:#16301f; --warn:#f0c065; --warn-bg:#352a10; --bad:#ff8a80; --bad-bg:#3a1714; --info-bg:#172635; --info:#9cc4ea;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1514; --surface:#18201e; --sunk:#202a27; --ink:#e4ece9; --muted:#9aaaa4; --line:#2f3b38;
+  --accent:#4cc2a9; --accent-ink:#062520; --accent-soft:#173a33;
+  --ok:#6fd08f; --ok-bg:#16301f; --warn:#f0c065; --warn-bg:#352a10; --bad:#ff8a80; --bad-bg:#3a1714; --info-bg:#172635; --info:#9cc4ea;
+  color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+img{max-width:100%}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.65}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+header.top .wrap{padding-block:10px 0}
+.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.brand h1{font-size:1.15rem;margin:0;letter-spacing:.02em}
+.brand h1 b{color:var(--accent)}
+.brand small{color:var(--muted);font-size:.78rem}
+nav.tabs{display:flex;gap:4px;margin-top:8px;overflow-x:auto}
+nav.tabs button{flex:1 0 auto;border:0;background:none;color:var(--muted);font:inherit;font-weight:700;font-size:.92rem;padding:10px 12px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+nav.tabs button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+section.view{display:grid;gap:16px;padding-top:18px}
+h2{font-size:1.05rem;margin:0}
+h3{font-size:.95rem;margin:0 0 6px}
+.lead{color:var(--muted);font-size:.86rem;margin:2px 0 0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px;min-width:0}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+label.f{display:grid;gap:4px;font-size:.8rem;color:var(--muted);font-weight:700;letter-spacing:.02em}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
+input[type=number]{font-family:var(--f-num)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{font:inherit;font-weight:700;font-size:.9rem;border-radius:8px;padding:9px 14px;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.small{padding:5px 10px;font-size:.8rem}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:.82rem;border:0;background:var(--surface);color:var(--muted);padding:7px 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.subtabs{display:flex;gap:6px;flex-wrap:wrap}
+.subtabs button{font:inherit;font-size:.86rem;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:6px 14px;cursor:pointer}
+.subtabs button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+
+/* search */
+.search{position:relative}
+.search input{padding-left:38px;padding-right:52px;font-size:17px}
+.search input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.search .clear{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:40px;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.search .clear:hover{background:var(--sunk);color:var(--ink)}
+.search .clear span{width:24px;height:24px;border-radius:50%;background:var(--sunk);display:grid;place-items:center;font-size:15px;line-height:1}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.sugg{list-style:none;margin:6px 0 0;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--surface);max-height:340px;overflow:auto}
+.sugg li{padding:8px 10px;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.sugg li[aria-selected="true"],.sugg li:hover{background:var(--accent-soft)}
+.sugg li small{color:var(--muted);font-size:.78rem;text-align:right}
+.sugg mark{background:none;color:var(--accent);font-weight:700}
+.drugcard{display:grid;gap:10px}
+.drugcard .nm{font-size:1.2rem;font-weight:700}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:.8rem;border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--surface);color:var(--ink);cursor:pointer;font-family:inherit}
+
+/* results — styled like a dispensing label */
+.label{border:1.5px solid var(--ink);border-radius:6px;padding:12px 14px;display:grid;gap:8px;background:var(--surface)}
+.label .hd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px dashed var(--line);padding-bottom:6px;font-size:.82rem;color:var(--muted)}
+.kv{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:4px 14px;font-size:.92rem}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;font-family:var(--f-num);font-variant-numeric:tabular-nums;font-weight:600}
+.big{font-family:var(--f-num);font-size:1.35rem;font-weight:600;font-variant-numeric:tabular-nums}
+.verdict{border-radius:8px;padding:10px 12px;font-weight:700;display:flex;gap:10px;align-items:flex-start}
+.verdict .tag{flex:none;font-size:.75rem;border-radius:4px;padding:2px 8px;letter-spacing:.04em}
+.v-ok{background:var(--ok-bg);color:var(--ok)} .v-ok .tag{background:var(--ok);color:var(--surface)}
+.v-warn{background:var(--warn-bg);color:var(--warn)} .v-warn .tag{background:var(--warn);color:var(--surface)}
+.v-bad{background:var(--bad-bg);color:var(--bad)} .v-bad .tag{background:var(--bad);color:var(--surface)}
+.v-info{background:var(--info-bg);color:var(--info)} .v-info .tag{background:var(--info);color:var(--surface)}
+.notes{margin:0;padding-left:1.2em;font-size:.84rem;color:var(--muted)}
+.src{font-size:.75rem;color:var(--muted)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.86rem}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+td.n{font-family:var(--f-num);text-align:right}
+th{color:var(--muted);font-weight:700;font-size:.78rem}
+.oprow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+.x{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:8px;width:40px;height:42px;cursor:pointer;font-size:1.1rem}
+.drop{border:2px dashed var(--line);border-radius:var(--r);padding:16px;text-align:center;color:var(--muted);display:grid;gap:8px;justify-items:center}
+.drop img{max-height:220px;border-radius:6px}
+.disclaimer{font-size:.78rem;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:.86rem;z-index:20;max-width:90vw}
+@media (prefers-reduced-motion:no-preference){.label,.verdict{animation:in .18s ease-out}@keyframes in{from{transform:translateY(3px);opacity:.6}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><h1><b>Rx</b> ワークベンチ</h1><small>添付文書検索 ／ 小児用量 ／ 医療用麻薬</small></div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" id="t-search" aria-selected="true" data-view="search">添付文書・IF</button>
+      <button role="tab" id="t-ped" aria-selected="false" data-view="ped">小児用量</button>
+      <button role="tab" id="t-opi" aria-selected="false" data-view="opi">医療用麻薬</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+<!-- ============ 1. SEARCH ============ -->
+<section class="view" id="v-search">
+  <div>
+    <h2>添付文書・インタビューフォーム検索</h2>
+    <p class="lead">頭文字や名前の一部（ひらがな・カタカナ可）を入れると候補が出ます。販売名・一般名・メーカー名で探せ、空白で区切ると絞り込めます（例：あむろ たけだ）。</p>
+  </div>
+  <div class="panel">
+    <div class="search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="q" type="search" autocomplete="off" placeholder="例：かろ ／ あむろ たけだ ／ ろきそ さわい" aria-label="薬品名" aria-controls="sugg">
+      <button type="button" class="clear" id="qClear" aria-label="入力をすべて消去" title="入力をすべて消去" hidden><span>✕</span></button>
+    </div>
+    <ul class="sugg" id="sugg" role="listbox" hidden></ul>
+    <div id="drugcard" class="drugcard" hidden></div>
+    <div id="recentWrap" hidden><h3>最近の検索</h3><div class="chips" id="recent"></div></div>
+  </div>
+  <p class="src"><span id="dataNote">製品データを読み込み中…</span>。リンク先は PMDA 医療用医薬品情報検索の添付文書PDFと、PMDA掲載のインタビューフォームPDFです。</p>
+</section>
+
+<!-- ============ 2. PEDIATRIC ============ -->
+<section class="view" id="v-ped" hidden>
+  <div>
+    <h2>小児の用量計算</h2>
+    <p class="lead">年齢・体重を入れて薬品を選ぶと、添付文書の用量から1回量・1日量と製剤量を出します。処方量の判定もできます。</p>
+  </div>
+  <div class="panel">
+    <div class="grid">
+      <label class="f">年齢（歳）<input id="pAgeY" type="number" min="0" max="18" step="1" value="4" inputmode="numeric"></label>
+      <label class="f">＋か月<input id="pAgeM" type="number" min="0" max="11" step="1" value="0" inputmode="numeric"></label>
+      <label class="f">体重（kg）<input id="pWt" type="number" min="1" max="120" step="0.1" value="16" inputmode="decimal"></label>
+    </div>
+    <div class="grid two">
+      <label class="f">薬品<select id="pDrug"></select></label>
+      <label class="f">製剤<select id="pProd"></select></label>
+    </div>
+    <div id="pOut"></div>
+  </div>
+
+  <div class="panel">
+    <h3>処方量の判定</h3>
+    <div class="grid">
+      <label class="f">処方量<input id="cAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="例 1.2"></label>
+      <label class="f">単位<select id="cUnit"></select></label>
+      <label class="f">量の区分<select id="cBasis"><option value="day">1日量</option><option value="dose">1回量</option></select></label>
+      <label class="f">1日回数<input id="cTimes" type="number" min="1" max="6" step="1" value="3" inputmode="numeric"></label>
+    </div>
+    <div id="cOut"></div>
+  </div>
+
+  <p class="src" id="pedSrc"></p>
+</section>
+
+<!-- ============ 3. OPIOID ============ -->
+<section class="view" id="v-opi" hidden>
+  <div>
+    <h2>医療用麻薬</h2>
+    <p class="lead">持続注射の組成作成、組成からの投与量チェック、オピオイドスイッチングの換算を行います。</p>
+  </div>
+  <div class="subtabs" role="group" aria-label="機能">
+    <button data-sub="mix" aria-pressed="true">組成作成</button>
+    <button data-sub="chk" aria-pressed="false">量のチェック</button>
+    <button data-sub="sw" aria-pressed="false">オピオイドスイッチ</button>
+  </div>
+
+  <!-- 3a mix -->
+  <div class="panel" id="s-mix">
+    <h3>持続注射の組成作成</h3>
+    <div class="grid two">
+      <label class="f">薬品<select id="mDrug"></select></label>
+      <label class="f">規格<select id="mProd"></select></label>
+    </div>
+    <div class="grid">
+      <label class="f">投与量（mg/日）<input id="mDose" type="number" min="0" step="0.1" value="24" inputmode="decimal"></label>
+      <label class="f">流速（mL/時）<input id="mRate" type="number" min="0.05" step="0.05" value="0.5" inputmode="decimal"></label>
+      <label class="f">日数<input id="mDays" type="number" min="0.5" step="0.5" value="4" inputmode="decimal"></label>
+      <label class="f">容器容量（mL・任意）<input id="mCap" type="number" min="0" step="1" placeholder="例 50" inputmode="numeric"></label>
+    </div>
+    <div id="mOut"></div>
+  </div>
+
+  <!-- 3b check -->
+  <div class="panel" id="s-chk" hidden>
+    <h3>組成から投与量をチェック</h3>
+    <div class="grid two">
+      <label class="f">薬品<select id="kDrug"></select></label>
+      <label class="f">規格<select id="kProd"></select></label>
+    </div>
+    <div class="grid">
+      <label class="f">薬液量（mL）<input id="kDrugMl" type="number" min="0" step="0.1" value="10" inputmode="decimal"></label>
+      <label class="f">希釈液量（mL）<input id="kDilMl" type="number" min="0" step="0.1" value="38" inputmode="decimal"></label>
+      <label class="f">流速（mL/時）<input id="kRate" type="number" min="0.05" step="0.05" value="0.5" inputmode="decimal"></label>
+      <label class="f">指示量（mg/日・任意）<input id="kTarget" type="number" min="0" step="0.1" placeholder="照合用" inputmode="decimal"></label>
+    </div>
+    <div id="kOut"></div>
+  </div>
+
+  <!-- 3c switch -->
+  <div class="panel" id="s-sw" hidden>
+    <h3>オピオイドスイッチング換算</h3>
+    <p class="lead" style="margin:0">現在のオピオイドを入れると経口モルヒネ換算量（OME）を合算し、切り替え先の量を出します。</p>
+    <div id="swRows" style="display:grid;gap:8px"></div>
+    <div class="row"><button class="btn ghost small" id="swAdd">＋ 薬剤を追加</button></div>
+    <div class="grid two">
+      <label class="f">切り替え先<select id="swTo"></select></label>
+      <label class="f">減量<select id="swRed">
+        <option value="0">減量なし（等力価）</option><option value="10">10%減</option><option value="20">20%減</option>
+        <option value="25" selected>25%減</option><option value="30">30%減</option><option value="50">50%減</option></select></label>
+    </div>
+    <div id="swOut"></div>
+  </div>
+
+  <div class="panel">
+    <h3>換算表（経口モルヒネ 60 mg/日 相当）</h3>
+    <div class="tbl"><table id="convTbl"><thead><tr><th>薬剤・経路</th><th style="text-align:right">相当量</th><th>備考</th></tr></thead><tbody></tbody></table></div>
+    <p class="src">日本緩和医療学会『がん疼痛の薬物療法に関するガイドライン 2020年版』換算表（経口モルヒネ30mg基準：静注・皮下10〜15mg、直腸内20mg）、国立がん研究センター中央病院 オピオイド換算表、フェントステープ添付文書の換算例をもとに作成。換算比は目安で、資料により幅があります。</p>
+  </div>
+</section>
+
+<p class="wrap disclaimer">本ツールは薬剤師の確認作業を補助するためのものです。用量は主に先発品の添付文書（作成時点）に基づきます。適応・病態・腎肝機能・併用薬により用量は変わります。最終判断は必ず最新の添付文書と処方医への確認によって行ってください。</p>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); } for (const c of kids) if (c != null) e.append(c); return e; };
+const fmt = (n, d = 2) => { if (!isFinite(n)) return "—"; const r = Math.round(n * 10 ** d) / 10 ** d; return r.toLocaleString("ja-JP", { maximumFractionDigits: d }); };
+const num = id => { const v = parseFloat($(id).value); return isFinite(v) ? v : NaN; };
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2600); }
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+function verdict(kind, tag, text) { return el("div", { class: "verdict v-" + kind }, el("span", { class: "tag", text: tag }), el("span", { text })); }
+function kv(pairs) { const dl = el("dl", { class: "kv" }); for (const [k, v] of pairs) dl.append(el("dt", { text: k }), el("dd", { text: v })); return dl; }
+
+/* ---------- tabs ---------- */
+function showView(v) {
+  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+  ["search", "ped", "opi"].forEach(x => $("#v-" + x).hidden = x !== v);
+  if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
+}
+document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["search", "ped", "opi"].includes(h)) showView(h); });
+
+/* =========================================================
+   1. 添付文書・IF 検索
+   ========================================================= */
+// [表示名, 読み(カタカナ・任意), 一般名]
+const DRUGS = [
+["カロナール","","アセトアミノフェン"],["アセトアミノフェン","",""],["ロキソニン","","ロキソプロフェンナトリウム"],["ロキソプロフェン","",""],["セレコックス","","セレコキシブ"],["ボルタレン","","ジクロフェナクナトリウム"],["ブルフェン","","イブプロフェン"],["トラムセット","","トラマドール塩酸塩・アセトアミノフェン"],["リリカ","","プレガバリン"],["タリージェ","","ミロガバリンベシル酸塩"],
+["ワイドシリン","","アモキシシリン水和物"],["サワシリン","","アモキシシリン水和物"],["オーグメンチン","","アモキシシリン・クラブラン酸カリウム"],["クラバモックス","","アモキシシリン・クラブラン酸カリウム"],["クラリス","","クラリスロマイシン"],["クラリシッド","","クラリスロマイシン"],["ジスロマック","","アジスロマイシン水和物"],["メイアクトMS","メイアクト","セフジトレンピボキシル"],["フロモックス","","セフカペンピボキシル塩酸塩水和物"],["セフゾン","","セフジニル"],["オゼックス","","トスフロキサシントシル酸塩水和物"],["クラビット","","レボフロキサシン水和物"],["ホスミシン","","ホスホマイシンカルシウム水和物"],["ミノマイシン","","ミノサイクリン塩酸塩"],["バクタ","","スルファメトキサゾール・トリメトプリム"],["バルトレックス","","バラシクロビル塩酸塩"],["ゾビラックス","","アシクロビル"],["タミフル","","オセルタミビルリン酸塩"],["ゾフルーザ","","バロキサビル マルボキシル"],["イナビル","","ラニナミビルオクタン酸エステル水和物"],["ラゲブリオ","","モルヌピラビル"],["パキロビッド","","ニルマトレルビル・リトナビル"],
+["ムコダイン","","L-カルボシステイン"],["カルボシステイン","",""],["ムコソルバン","","アンブロキソール塩酸塩"],["アスベリン","","チペピジンヒベンズ酸塩"],["メジコン","","デキストロメトルファン臭化水素酸塩水和物"],["メプチン","","プロカテロール塩酸塩水和物"],["ホクナリン","","ツロブテロール"],["シングレア","","モンテルカストナトリウム"],["キプレス","","モンテルカストナトリウム"],["オノン","","プランルカスト水和物"],["アレグラ","","フェキソフェナジン塩酸塩"],["アレロック","","オロパタジン塩酸塩"],["ザイザル","","レボセチリジン塩酸塩"],["ジルテック","","セチリジン塩酸塩"],["クラリチン","","ロラタジン"],["デザレックス","","デスロラタジン"],["ビラノア","","ビラスチン"],["ルパフィン","","ルパタジンフマル酸塩"],["ポララミン","","d-クロルフェニラミンマレイン酸塩"],["ペリアクチン","","シプロヘプタジン塩酸塩水和物"],
+["ナウゼリン","","ドンペリドン"],["プリンペラン","","メトクロプラミド"],["ビオフェルミン","",""],["ミヤBM","ミヤビーエム","酪酸菌"],["ロペミン","","ロペラミド塩酸塩"],["マグミット","","酸化マグネシウム"],["酸化マグネシウム","サンカマグネシウム",""],["ムコスタ","","レバミピド"],["タケキャブ","","ボノプラザンフマル酸塩"],["ネキシウム","","エソメプラゾールマグネシウム水和物"],["タケプロン","","ランソプラゾール"],["パリエット","","ラベプラゾールナトリウム"],["ガスター","","ファモチジン"],["アミティーザ","","ルビプロストン"],["リンゼス","","リナクロチド"],["グーフィス","","エロビキシバット水和物"],["モビコール","","ポリエチレングリコール"],["ラキソベロン","","ピコスルファートナトリウム水和物"],
+["アムロジン","","アムロジピンベシル酸塩"],["ノルバスク","","アムロジピンベシル酸塩"],["オルメテック","","オルメサルタン メドキソミル"],["ミカルディス","","テルミサルタン"],["ブロプレス","","カンデサルタン シレキセチル"],["アジルバ","","アジルサルタン"],["エンレスト","","サクビトリルバルサルタンナトリウム水和物"],["ラシックス","","フロセミド"],["アーチスト","","カルベジロール"],["メインテート","","ビソプロロールフマル酸塩"],["リピトール","","アトルバスタチンカルシウム水和物"],["クレストール","","ロスバスタチンカルシウム"],["リバロ","","ピタバスタチンカルシウム水和物"],["ゼチーア","","エゼチミブ"],
+["ワーファリン","","ワルファリンカリウム"],["エリキュース","","アピキサバン"],["イグザレルト","","リバーロキサバン"],["リクシアナ","","エドキサバントシル酸塩水和物"],["プラザキサ","","ダビガトランエテキシラートメタンスルホン酸塩"],["バイアスピリン","","アスピリン"],["プラビックス","","クロピドグレル硫酸塩"],["エフィエント","","プラスグレル塩酸塩"],
+["メトグルコ","","メトホルミン塩酸塩"],["ジャヌビア","","シタグリプチンリン酸塩水和物"],["トラゼンタ","","リナグリプチン"],["テネリア","","テネリグリプチン臭化水素酸塩水和物"],["フォシーガ","","ダパグリフロジンプロピレングリコール水和物"],["ジャディアンス","","エンパグリフロジン"],["カナグル","","カナグリフロジン水和物"],["リベルサス","","セマグルチド"],["アマリール","","グリメピリド"],["チラーヂンS","チラーヂン","レボチロキシンナトリウム水和物"],["メルカゾール","","チアマゾール"],["フェブリク","","フェブキソスタット"],["ザイロリック","","アロプリノール"],["ユリノーム","","ベンズブロマロン"],
+["マイスリー","","ゾルピデム酒石酸塩"],["デエビゴ","","レンボレキサント"],["ベルソムラ","","スボレキサント"],["ロゼレム","","ラメルテオン"],["レンドルミン","","ブロチゾラム"],["デパス","","エチゾラム"],["ソラナックス","","アルプラゾラム"],["レクサプロ","","エスシタロプラムシュウ酸塩"],["サインバルタ","","デュロキセチン塩酸塩"],["リフレックス","","ミルタザピン"],["ジプレキサ","","オランザピン"],["エビリファイ","","アリピプラゾール"],["セロクエル","","クエチアピンフマル酸塩"],["リスパダール","","リスペリドン"],["イーケプラ","","レベチラセタム"],["デパケン","","バルプロ酸ナトリウム"],["テグレトール","","カルバマゼピン"],["ラミクタール","","ラモトリギン"],["アリセプト","","ドネペジル塩酸塩"],["メマリー","","メマンチン塩酸塩"],["抑肝散","ヨクカンサン",""],["葛根湯","カッコントウ",""],["芍薬甘草湯","シャクヤクカンゾウトウ",""],["大建中湯","ダイケンチュウトウ",""],["六君子湯","リックンシトウ",""],["補中益気湯","ホチュウエッキトウ",""],
+["プレドニン","","プレドニゾロン"],["リンデロン","","ベタメタゾン"],["デカドロン","","デキサメタゾン"],["ハルナール","","タムスロシン塩酸塩"],["ユリーフ","","シロドシン"],["ザルティア","","タダラフィル"],["ベタニス","","ミラベグロン"],["ベオーバ","","ビベグロン"],["ボナロン","","アレンドロン酸ナトリウム水和物"],["エディロール","","エルデカルシトール"],["アレジオン","","エピナスチン塩酸塩"],["ヒルドイド","","ヘパリン類似物質"],["リンデロンVG","リンデロンブイジー","ベタメタゾン吉草酸エステル・ゲンタマイシン"],["ロコイド","","ヒドロコルチゾン酪酸エステル"],["アンテベート","","ベタメタゾン酪酸エステルプロピオン酸エステル"],["デルモベート","","クロベタゾールプロピオン酸エステル"],["モーラス","","ケトプロフェン"],
+["MSコンチン","エムエスコンチン","モルヒネ硫酸塩水和物"],["オプソ","","モルヒネ塩酸塩水和物"],["アンペック","","モルヒネ塩酸塩水和物"],["モルヒネ塩酸塩","モルヒネエンサンエン",""],["オキシコンチンTR","オキシコンチン","オキシコドン塩酸塩水和物"],["オキノーム","","オキシコドン塩酸塩水和物"],["オキファスト","","オキシコドン塩酸塩水和物"],["ナルサス","","ヒドロモルフォン塩酸塩"],["ナルラピド","","ヒドロモルフォン塩酸塩"],["ナルベイン","","ヒドロモルフォン塩酸塩"],["フェントス","","フェンタニルクエン酸塩"],["デュロテップMT","デュロテップ","フェンタニル"],["ワンデュロ","","フェンタニル"],["アブストラル","","フェンタニルクエン酸塩"],["イーフェン","","フェンタニルクエン酸塩"],["フェンタニル","",""],["タペンタ","","タペンタドール塩酸塩"],["トラマール","","トラマドール塩酸塩"],["ワントラム","","トラマドール塩酸塩"],["メサペイン","","メサドン塩酸塩"],["スインプロイク","","ナルデメジントシル酸塩"],
+];
+const toKata = s => s.normalize("NFKC").replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60)).toUpperCase().replace(/\s/g, "");
+// 製品データ（PMDA 医療用医薬品情報検索から収集）: [販売名, 一般名, 製造販売業者, 添付文書ID, 添付文書日付, [IF URL...], 一般名コード]
+let PRODUCTS = [], PMDA_DATE = "", INDEX = [];
+const ALIASES = DRUGS.filter(d => d[1]).map(([n, r]) => [toKata(n), toKata(r)]);
+// 漢字の読み（メーカー名・剤形・漢方など）。長い語から順に置き換えて読みキーを作る
+const YOMI = {"武田テバ": "タケダテバ", "武田": "タケダ", "東和": "トウワ", "沢井": "サワイ", "日医工": "ニチイコウ", "大正": "タイショウ", "第一三共": "ダイイチサンキョウ", "塩野義": "シオノギ", "明治": "メイジ", "杏林": "キョウリン", "久光": "ヒサミツ", "参天": "サンテン", "科研": "カケン", "三和": "サンワ", "三笠": "ミカサ", "三恵": "サンケイ", "三友": "サンユウ", "共創未来": "キョウソウミライ", "日新": "ニッシン", "日本臓器": "ニホンゾウキ", "日点": "ニッテン", "昭和": "ショウワ", "東光": "トウコウ", "東海": "トウカイ", "調剤用": "チョウザイヨウ", "中外": "チュウガイ", "大塚": "オオツカ", "小野": "オノ", "大鵬": "タイホウ", "協和": "キョウワ", "共和": "キョウワ", "持田": "モチダ", "鳥居": "トリイ", "興和": "コーワ", "辰巳": "タツミ", "長生堂": "チョウセイドウ", "高田": "タカタ", "丸石": "マルイシ", "健栄": "ケンエー", "佐藤": "サトウ", "住友": "スミトモ", "帝國": "テイコク", "帝人": "テイジン", "日本新薬": "ニホンシンヤク", "日本": "ニホン", "富士フイルム富山化学": "フジフイルムトヤマカガク", "富士": "フジ", "寿": "コトブキ", "祐徳": "ユウトク", "池田": "イケダ", "岩城": "イワキ", "扶桑": "フソウ", "陽進堂": "ヨウシンドウ", "小太郎漢方": "コタロウカンポウ", "本草": "ホンゾウ", "太虎精堂": "タイコセイドウ", "太虎堂": "タイコドウ", "大杉": "オオスギ", "前田": "マエダ", "鶴原": "ツルハラ", "藤本": "フジモト", "藤永": "フジナガ", "京都": "キョウト", "大原": "オオハラ", "皇漢堂": "コウカンドウ", "東洋": "トウヨウ", "東亜": "トウア", "旭化成": "アサヒカセイ", "吉田": "ヨシダ", "小堺": "コザカイ", "日興": "ニッコウ", "千寿": "センジュ", "伏見": "フシミ", "江州": "コウシュウ", "全星": "ゼンセイ", "大興": "ダイコウ", "大蔵": "オオクラ", "大成": "タイセイ", "東菱": "トウリョウ", "日東": "ニットウ", "田辺": "タナベ", "山善": "ヤマゼン", "岡山": "オカヤマ", "小財家": "コザイケ", "康和": "コウワ", "大峰堂": "ダイホウドウ", "大石膏盛堂": "オオイシコウセイドウ", "同仁": "ドウジン", "光": "ヒカリ", "製薬": "セイヤク", "薬品": "ヤクヒン", "工業": "コウギョウ", "化学": "カガク", "研究所": "ケンキュウジョ", "新薬": "シンヤク", "販売": "ハンバイ", "製造": "セイゾウ", "錠": "ジョウ", "細粒": "サイリュウ", "顆粒": "カリュウ", "散": "サン", "原末": "ゲンマツ", "坐剤": "ザザイ", "注射液": "チュウシャエキ", "注射用": "チュウシャヨウ", "静注": "ジョウチュウ", "点滴": "テンテキ", "注": "チュウ", "小児用": "ショウニヨウ", "配合": "ハイゴウ", "内用液": "ナイヨウエキ", "内服液": "ナイフクエキ", "液": "エキ", "徐放": "ジョホウ", "点眼液": "テンガンエキ", "点鼻液": "テンビエキ", "軟膏": "ナンコウ", "外用": "ガイヨウ", "分包": "ブンポウ", "塩酸塩": "エンサンエン", "水和物": "スイワブツ", "酸化": "サンカ", "重質": "ジュウシツ", "類似物質": "ルイジブッシツ", "舌下錠": "ゼッカジョウ", "腸溶錠": "チョウヨウジョウ", "吸入": "キュウニュウ", "酪酸菌": "ラクサンキン", "抑肝散加陳皮半夏": "ヨクカンサンカチンピハンゲ", "抑肝散": "ヨクカンサン", "葛根湯": "カッコントウ", "六君子湯": "リックンシトウ", "補中益気湯": "ホチュウエッキトウ", "芍薬甘草湯": "シャクヤクカンゾウトウ", "大建中湯": "ダイケンチュウトウ"};
+const YOMI_KEYS = Object.keys(YOMI).sort((a, b) => b.length - a.length);
+function yomi(s) {
+  let out = "", i = 0;
+  while (i < s.length) {
+    const k = /[\u4e00-\u9fff]/.test(s[i]) ? YOMI_KEYS.find(w => s.startsWith(w, i)) : null;
+    if (k) { out += YOMI[k]; i += k.length; } else { out += s[i]; i++; }
+  }
+  return out;
+}
+function buildIndex() {
+  INDEX = PRODUCTS.map(pr => {
+    const name = toKata(pr[0]), gen = toKata(pr[1]);
+    const extra = [];
+    for (const [an, ar] of ALIASES) if (name.startsWith(an) || gen.startsWith(an)) extra.push(ar);
+    const ny = toKata(yomi(pr[0]));
+    return { pr, name, ny, gen, all: [name, ny, gen, toKata(yomi(pr[1])), toKata(pr[2]), toKata(yomi(pr[2])), ...extra].join("|"), extra };
+  });
+}
+fetch("pmda.json").then(r => r.json()).then(j => { PRODUCTS = j.items; PMDA_DATE = j.date; buildIndex(); $("#dataNote").textContent = "収載 " + PRODUCTS.length.toLocaleString() + " 製品（PMDA " + PMDA_DATE + " 時点）"; if ($("#q").value.trim()) renderSugg(); })
+  .catch(() => { $("#dataNote").textContent = "製品データを読み込めませんでした。候補なしで検索できます。"; });
+let suggIdx = -1, suggList = [];
+// 空白区切りの各語がすべて含まれる製品を返す（ひらがな・カタカナ・半角/全角を区別しない）
+const tokens = q => q.normalize("NFKC").trim().split(/\s+/).map(toKata).filter(Boolean);
+function search(q) {
+  const ts = tokens(q); if (!ts.length) return [];
+  const f = ts[0], out = [];
+  for (const d of INDEX) {
+    if (!ts.every(t => d.all.includes(t))) continue;
+    const s = d.name.startsWith(f) || d.ny.startsWith(f) || d.extra.some(x => x.startsWith(f)) ? 0 : d.gen.startsWith(f) ? 1 : 2;
+    out.push({ d, s });
+  }
+  return out.sort((a, b) => a.s - b.s || (a.d.pr[0].includes("「") - b.d.pr[0].includes("「")) || a.d.pr[0].length - b.d.pr[0].length).slice(0, 40).map(x => x.d.pr);
+}
+// 表示文字列の中で各語に一致する部分を強調（読みでの一致は強調しない）
+function hl(text, q) {
+  const chars = [...text], conv = chars.map(ch => toKata(ch));
+  const joined = conv.join(""), start = []; let pos = 0;
+  conv.forEach(c => { start.push(pos); pos += c.length; });
+  const mark = new Array(chars.length).fill(false);
+  for (const t of tokens(q)) {
+    const i = joined.indexOf(t); if (i < 0) continue;
+    chars.forEach((_, j) => { if (conv[j] && start[j] >= i && start[j] < i + t.length) mark[j] = true; });
+  }
+  const frag = document.createDocumentFragment(); let buf = "", on = false;
+  const flush = () => { if (buf) frag.append(on ? el("mark", { text: buf }) : buf); buf = ""; };
+  chars.forEach((ch, j) => { if (mark[j] !== on) { flush(); on = mark[j]; } buf += ch; });
+  flush(); return frag;
+}
+function renderSugg() {
+  const q = $("#q").value, ul = $("#sugg"); ul.replaceChildren();
+  suggList = search(q);
+  if (!q.trim()) { ul.hidden = true; return; }
+  suggList.forEach((pr, i) => {
+    const li = el("li", { role: "option", "aria-selected": String(i === suggIdx), onmousedown: e => { e.preventDefault(); pick(pr); } });
+    li.append(el("span", {}, hl(pr[0], q)), el("small", {}, hl(pr[1], q), el("br"), pr[2]));
+    ul.append(li);
+  });
+  const free = el("li", { role: "option", "aria-selected": String(suggIdx === suggList.length), onmousedown: e => { e.preventDefault(); pickFree(q.trim()); } });
+  free.append(el("span", { text: "「" + q.trim() + "」をWebで探す" }), el("small", { text: "候補にない薬品" }));
+  ul.append(free);
+  ul.hidden = false;
+}
+$("#q").addEventListener("input", () => { suggIdx = -1; syncClear(); renderSugg(); });
+function syncClear() { $("#qClear").hidden = !$("#q").value; }
+$("#qClear").addEventListener("mousedown", e => e.preventDefault());
+$("#qClear").addEventListener("click", () => { const q = $("#q"); q.value = ""; suggIdx = -1; $("#sugg").hidden = true; $("#drugcard").hidden = true; syncClear(); q.focus(); });
+$("#q").addEventListener("keydown", e => {
+  const n = suggList.length + 1;
+  if (e.key === "ArrowDown") { suggIdx = (suggIdx + 1) % n; renderSugg(); e.preventDefault(); }
+  else if (e.key === "ArrowUp") { suggIdx = (suggIdx - 1 + n) % n; renderSugg(); e.preventDefault(); }
+  else if (e.key === "Enter") { const pr = suggList[suggIdx] || (suggIdx === -1 && suggList[0]); if (pr) pick(pr); else if ($("#q").value.trim()) pickFree($("#q").value.trim()); e.preventDefault(); }
+  else if (e.key === "Escape") { $("#sugg").hidden = true; }
+});
+$("#q").addEventListener("blur", () => setTimeout(() => $("#sugg").hidden = true, 120));
+const gq = s => "https://www.google.com/search?q=" + encodeURIComponent(s);
+const PMDA = "https://www.pmda.go.jp/PmdaSearch/iyakuDetail/";
+const ext = (cls, href, text) => el("a", { class: cls, href, target: "_blank", rel: "noopener" }, text);
+function pedLink(card, name, generic) {
+  const hit = PED.find(p => p.brand.split("・").some(b => name.startsWith(b)) || p.name === name || (generic && generic.startsWith(p.name)));
+  if (hit) card.append(el("div", { class: "row" }, el("button", { class: "btn ghost small", onclick: () => { $("#pDrug").value = hit.id; onDrugChange(); showView("ped"); } }, "小児用量計算を開く")));
+}
+function pick(pr) {
+  const [n, g, c, pid, d, ifs, gc] = pr;
+  $("#sugg").hidden = true; $("#q").value = n; syncClear();
+  const card = $("#drugcard"); card.replaceChildren(); card.hidden = false;
+  card.append(el("div", {}, el("div", { class: "nm", text: n }), el("div", { class: "lead", text: "一般名：" + g }), el("div", { class: "src", text: c })));
+  const row = el("div", { class: "row" }, ext("btn", PMDA + "ResultDataSetPDF/" + pid, "添付文書 PDF"));
+  ifs.forEach((u, i) => row.append(ext("btn", u, ifs.length > 1 ? "IF PDF " + (i + 1) : "インタビューフォーム PDF")));
+  if (!ifs.length) row.append(el("span", { class: "src", text: "IFはPMDA未掲載（メーカーサイトで公開）" }), ext("btn ghost small", gq(n.split("／")[0] + " インタビューフォーム"), "IFをWebで探す"));
+  card.append(row);
+  card.append(el("div", { class: "row" }, ext("btn ghost small", PMDA + "GeneralList/" + gc, "PMDAの最新版一覧（" + g + "）")));
+  card.append(el("p", { class: "src", style: "margin:0", text: "添付文書 " + d + " 版へのリンクです。改訂後にPDFが開けない場合は「PMDAの最新版一覧」から開いてください。" }));
+  pedLink(card, n, g);
+  saveRecent({ n, pid });
+}
+function pickFree(q) {
+  $("#sugg").hidden = true;
+  const card = $("#drugcard"); card.replaceChildren(); card.hidden = false;
+  card.append(el("div", { class: "nm", text: q }), el("p", { class: "lead", text: "収載データにない名称です。Webで探します。" }));
+  card.append(el("div", { class: "row" }, ext("btn", gq("site:pmda.go.jp " + q + " 添付文書"), "添付文書を探す"), ext("btn ghost", gq(q + " インタビューフォーム filetype:pdf"), "インタビューフォームを探す")));
+}
+function saveRecent(r) { let rec = store.get("rx-recent2", []).filter(x => x.pid !== r.pid); rec.unshift(r); store.set("rx-recent2", rec.slice(0, 10)); renderRecent(); }
+function renderRecent() {
+  const rec = store.get("rx-recent2", []), box = $("#recent"); box.replaceChildren();
+  $("#recentWrap").hidden = !rec.length;
+  rec.forEach(r => box.append(el("button", { class: "chip", text: r.n.split("／")[0], onclick: () => { const pr = PRODUCTS.find(x => x[3] === r.pid); if (pr) pick(pr); } })));
+}
+
+/* =========================================================
+   2. 小児用量
+   mg は各製剤の「表示成分量」基準。basis: day=1日量(mg/kg/日)で規定, dose=1回量(mg/kg/回)で規定
+   calc(ageMonths, wt) -> {basis, min, max, limit, tMin, tMax, timesText, warn[]}
+   ========================================================= */
+const PED = [
+ { id: "apap", name: "アセトアミノフェン", brand: "カロナール", products: [["カロナール細粒20%", 200, "g"], ["カロナール細粒50%", 500, "g"], ["カロナールシロップ2%", 20, "mL"]],
+   calc: (a, w) => ({ basis: "dose", min: 10 * w, max: 15 * w, limit: 500, tMin: 1, tMax: 4, dayLimit: Math.min(60 * w, 1500), timesText: "投与間隔4〜6時間以上", capNote: "1回最大500mg・1日総量60mg/kgかつ1500mgまで" }),
+   notes: ["1日総量として60mg/kgを限度とし、成人の用量を超えない", "小児科領域の解熱・鎮痛：1回最大500mg、1日最大1500mg", "アスピリン喘息（既往含む）では1回300mg以下", "他のアセトアミノフェン含有製剤（OTC含む）との重複に注意"],
+   src: "カロナール細粒20%・50%／シロップ2% 添付文書" },
+ { id: "amox", name: "アモキシシリン水和物", brand: "ワイドシリン・サワシリン", products: [["ワイドシリン細粒20%", 200, "g"], ["サワシリン細粒10%", 100, "g"]],
+   calc: (a, w) => ({ basis: "day", min: 20 * w, max: 40 * w, limit: 90 * w, tMin: 3, tMax: 4, timesText: "1日3〜4回に分割", capNote: "1日最大90mg(力価)/kg" }),
+   notes: ["力価表示", "年齢・症状により適宜増減、1日量として最大90mg(力価)/kgを超えない", "ヘリコバクター・ピロリ除菌は別用法"], src: "ワイドシリン細粒20% 添付文書" },
+ { id: "cam", name: "クラリスロマイシン", brand: "クラリス・クラリシッド", products: [["クラリスドライシロップ10%小児用", 100, "g"]],
+   calc: (a, w) => ({ basis: "day", min: Math.min(10 * w, 400), max: Math.min(15 * w, 400), limit: 400, tMin: 2, tMax: 3, timesText: "1日2〜3回に分割", capNote: "小児の1日量は成人標準量400mgが上限（一般感染症）" }),
+   notes: ["一般感染症の用量。レジオネラ肺炎は1日15mg/kg、MAC症は別用量", "併用禁忌・相互作用（CYP3A阻害）を確認"], src: "クラリスドライシロップ10%小児用 添付文書" },
+ { id: "cdtr", name: "セフジトレンピボキシル", brand: "メイアクト", products: [["メイアクトMS小児用細粒10%", 100, "g"]],
+   calc: (a, w) => ({ basis: "dose", min: Math.min(3 * w, 200), max: Math.min(3 * w, 200), limit: Math.min(6 * w, 200), tMin: 3, tMax: 3, dayLimit: 600, timesText: "1日3回 食後", capNote: "肺炎・中耳炎・副鼻腔炎は1回6mg/kgまで。成人上限1回200mg・1日600mg" }),
+   notes: ["1回6mg(力価)/kgは肺炎・中耳炎・副鼻腔炎で必要時のみ", "ピボキシル基：乳幼児で低カルニチン血症に伴う低血糖に注意"], src: "メイアクトMS小児用細粒10% 添付文書" },
+ { id: "cfpn", name: "セフカペンピボキシル塩酸塩水和物", brand: "フロモックス", products: [["フロモックス小児用細粒100mg", 100, "g"]],
+   calc: (a, w) => ({ basis: "dose", min: 3 * w, max: 3 * w, limit: 3 * w, tMin: 3, tMax: 3, timesText: "1日3回 食後", capNote: "年齢・体重・症状により適宜増減" }),
+   notes: ["基準は1回3mg(力価)/kg。増量時の上限は添付文書で確認", "ピボキシル基：乳幼児で低カルニチン血症に伴う低血糖に注意"], src: "フロモックス小児用細粒100mg 添付文書" },
+ { id: "azm", name: "アジスロマイシン水和物", brand: "ジスロマック", products: [["ジスロマック細粒小児用10%", 100, "g"]],
+   calc: (a, w) => ({ basis: "day", min: Math.min(10 * w, 500), max: Math.min(10 * w, 500), limit: 500, tMin: 1, tMax: 1, timesText: "1日1回 3日間", capNote: "1日量は成人の最大投与量500mg(力価)を超えない" }),
+   notes: ["3日間投与で約7日間効果が持続"], src: "ジスロマック細粒小児用10% 添付文書" },
+ { id: "tflx", name: "トスフロキサシントシル酸塩水和物", brand: "オゼックス", products: [["オゼックス細粒小児用15%", 150, "g"]],
+   calc: (a, w) => ({ basis: "dose", min: Math.min(6 * w, 180), max: Math.min(6 * w, 180), limit: 180, tMin: 2, tMax: 2, dayLimit: 360, timesText: "1日2回", capNote: "1回180mg・1日360mgを超えない（トシル酸塩水和物として）" }),
+   notes: ["量はトシル酸塩水和物としての表示（細粒15%＝150mg/g）"], src: "オゼックス細粒小児用15% 添付文書" },
+ { id: "fom", name: "ホスホマイシンカルシウム水和物", brand: "ホスミシン", products: [["ホスミシンドライシロップ400", 400, "g"], ["ホスミシンドライシロップ200", 200, "g"]],
+   calc: (a, w) => ({ basis: "day", min: 40 * w, max: 120 * w, limit: 120 * w, tMin: 3, tMax: 4, timesText: "1日3〜4回に分割", capNote: "1日40〜120mg(力価)/kg" }),
+   notes: ["感染性腸炎・中耳炎・副鼻腔炎は「抗微生物薬適正使用の手引き」を参照し必要性を判断"], src: "ホスミシンドライシロップ 添付文書" },
+ { id: "cbc", name: "L-カルボシステイン", brand: "ムコダイン", products: [["ムコダインDS50%", 500, "g"], ["ムコダインシロップ5%", 50, "mL"]],
+   calc: (a, w) => ({ basis: "dose", min: 10 * w, max: 10 * w, limit: 10 * w, tMin: 3, tMax: 3, timesText: "1日3回", capNote: "年齢・体重・症状により適宜増減" }),
+   notes: ["幼・小児：体重kgあたり1回10mg"], src: "カルボシステインDS50% 添付文書" },
+ { id: "amb", name: "アンブロキソール塩酸塩", brand: "ムコソルバン", products: [["小児用ムコソルバンDS1.5%", 15, "g"]],
+   calc: (a, w) => ({ basis: "day", min: 0.9 * w, max: 0.9 * w, limit: 0.9 * w, tMin: 3, tMax: 3, timesText: "1日3回に分割", capNote: "年齢・症状により適宜増減" }),
+   notes: ["DSとして1日0.06g/kg"], src: "小児用ムコソルバンDS1.5% 添付文書" },
+ { id: "osv", name: "オセルタミビルリン酸塩", brand: "タミフル", products: [["タミフルドライシロップ3%", 30, "g"]],
+   calc: (a, w) => { const k = a < 12 ? 3 : 2; return { basis: "dose", min: Math.min(k * w, 75), max: Math.min(k * w, 75), limit: 75, tMin: 2, tMax: 2, timesText: "1日2回 5日間（治療）", capNote: (a < 12 ? "新生児・乳児：1回3mg/kg" : "幼小児：1回2mg/kg") + "、1回最高75mg" }; },
+   notes: ["治療の用法。予防投与は別用法", "異常行動への注意喚起（発熱から2日間は保護者の見守り）"], src: "タミフルドライシロップ3% 添付文書、厚生労働省 公知申請資料" },
+ { id: "proc", name: "プロカテロール塩酸塩水和物", brand: "メプチン", unit: "μg", products: [["メプチンドライシロップ0.005%", 0.05, "g"], ["メプチンシロップ5μg/mL", 0.005, "mL"]],
+   calc: (a, w) => a >= 72 ? { basis: "dose", min: 0.025, max: 0.025, limit: 0.025, tMin: 1, tMax: 2, timesText: "1日1回就寝前 または 1日2回（朝・就寝前）", capNote: "6歳以上：1回25μg" }
+                          : { basis: "dose", min: 0.00125 * w, max: 0.00125 * w, limit: 0.00125 * w, tMin: 2, tMax: 3, timesText: "1日2〜3回", capNote: "6歳未満：1回1.25μg/kg" },
+   notes: ["年齢・症状により適宜増減"], src: "メプチンドライシロップ0.005% 添付文書" },
+ { id: "dom", name: "ドンペリドン", brand: "ナウゼリン", products: [["ナウゼリンドライシロップ1%", 10, "g"]],
+   calc: (a, w) => { const mx = a >= 72 ? 1.0 * w : 2.0 * w; return { basis: "day", min: Math.min(1.0 * w, 30), max: Math.min(mx, 30), limit: Math.min(mx, 30), tMin: 3, tMax: 3, timesText: "1日3回 食前", capNote: "1日30mgを超えない" + (a >= 72 ? "。6歳以上は1日最高1.0mg/kg" : "") }; },
+   notes: ["重篤な不整脈に関する注意（2026年8月改訂）を確認", "妊婦禁忌（成人）"], src: "ナウゼリンドライシロップ1% 添付文書" },
+ { id: "tulo", name: "ツロブテロール", brand: "ホクナリン", unit: "mg", products: [["ホクナリンテープ（0.5mg／1mg／2mg）", 1, "mg"]],
+   calc: (a, w) => { const s = a < 6 ? null : a < 36 ? 0.5 : a < 108 ? 1 : 2; return { basis: "dose", min: s, max: s, limit: s, tMin: 1, tMax: 1, timesText: "1日1回 胸部・背部・上腕部に貼付", capNote: s == null ? "6か月未満は用量設定なし" : "年齢区分：0.5〜3歳未満0.5mg、3〜9歳未満1mg、9歳以上2mg", age: true }; },
+   notes: ["体重ではなく年齢で規格を選ぶ"], src: "ホクナリンテープ 添付文書" },
+];
+const pState = { drug: PED[0], prod: 0 };
+function ageMonths() { const y = num("#pAgeY") || 0, m = num("#pAgeM") || 0; return y * 12 + m; }
+function initPed() {
+  const s = $("#pDrug");
+  PED.forEach(p => s.append(el("option", { value: p.id, text: p.name + "（" + p.brand + "）" })));
+  s.addEventListener("change", onDrugChange); $("#pProd").addEventListener("change", () => { pState.prod = +$("#pProd").value; fillUnit(); renderPed(); renderCheck(); });
+  ["#pAgeY", "#pAgeM", "#pWt"].forEach(id => $(id).addEventListener("input", () => { renderPed(); renderCheck(); }));
+  ["#cAmt", "#cUnit", "#cBasis", "#cTimes"].forEach(id => $(id).addEventListener("input", renderCheck));
+  onDrugChange();
+}
+function onDrugChange() {
+  pState.drug = PED.find(p => p.id === $("#pDrug").value) || PED[0]; pState.prod = 0;
+  const ps = $("#pProd"); ps.replaceChildren(); pState.drug.products.forEach((p, i) => ps.append(el("option", { value: i, text: p[0] })));
+  $("#cTimes").value = pState.drug.calc(ageMonths(), num("#pWt") || 10).tMax;
+  fillUnit(); renderPed(); renderCheck();
+  $("#pedSrc").textContent = "出典：" + pState.drug.src + "（PMDA掲載）。";
+}
+function fillUnit() {
+  const d = pState.drug, p = d.products[pState.prod], u = $("#cUnit"), cur = u.value; u.replaceChildren();
+  const mu = d.unit || "mg";
+  [p[2] === "mg" ? null : p[2], mu].filter(Boolean).forEach(x => u.append(el("option", { value: x, text: x === p[2] ? x + "（製剤量）" : x + "（成分量）" })));
+  if ([...u.options].some(o => o.value === cur)) u.value = cur;
+}
+const dispMg = (d, mg) => d.unit === "μg" ? fmt(mg * 1000, 2) + " μg" : fmt(mg, 1) + " mg";
+const prodAmt = (p, mg) => { const v = mg / p[1]; return p[2] === "g" ? fmt(v, 2) + " g" : p[2] === "mL" ? fmt(v, 1) + " mL" : ""; };
+function pedCalc() {
+  const d = pState.drug, w = num("#pWt"), a = ageMonths();
+  if (!(w > 0)) return null;
+  return derive(d.calc(a, w));
+}
+// derive both per-dose and per-day ranges
+function derive(r) {
+  if (r.basis === "day") { r.dMin = r.min / r.tMax; r.dMax = r.max / r.tMin; r.dayMin = r.min; r.dayMax = r.max; r.dayLim = r.limit; }
+  else { r.dMin = r.min; r.dMax = r.max; r.dayMin = r.min == null ? null : r.min * r.tMin; r.dayMax = r.max == null ? null : r.max * r.tMax; if (r.dayLimit && r.dayMax != null) r.dayMax = Math.min(r.dayMax, r.dayLimit); r.dayLim = r.dayLimit || (r.limit * r.tMax); }
+  return r;
+}
+function rangeTxt(d, lo, hi, p) {
+  if (lo == null) return "—";
+  const a = Math.abs(lo - hi) < 1e-9;
+  const mg = a ? dispMg(d, lo) : dispMg(d, lo).replace(/ (mg|μg)$/, "") + "〜" + dispMg(d, hi);
+  if (!p || p[2] === "mg") return mg;
+  return mg + "　＝　" + (a ? prodAmt(p, lo) : prodAmt(p, lo).replace(/ (g|mL)$/, "") + "〜" + prodAmt(p, hi));
+}
+function renderPed() {
+  const out = $("#pOut"); out.replaceChildren();
+  const d = pState.drug, p = d.products[pState.prod], r = pedCalc();
+  if (!r) { out.append(verdict("info", "入力", "体重を入力してください")); return; }
+  const a = ageMonths(), w = num("#pWt");
+  const L = el("div", { class: "label" });
+  L.append(el("div", { class: "hd" }, el("span", { text: p[0] }), el("span", { class: "num", text: Math.floor(a / 12) + "歳" + (a % 12) + "か月 ／ " + fmt(w, 1) + " kg" })));
+  if (r.age) {
+    if (r.min == null) L.append(verdict("warn", "注意", r.capNote));
+    else L.append(el("div", { class: "big", text: "ホクナリンテープ " + r.min + "mg　1日1回 1枚" }), el("div", { class: "lead", text: r.capNote }));
+  } else {
+    const pairs = [
+      ["用法", r.timesText],
+      [r.basis === "dose" ? "1回量（基準）" : "1回量（目安）", rangeTxt(d, r.dMin, r.dMax, p)],
+      [r.basis === "day" ? "1日量（基準）" : "1日量（目安）", rangeTxt(d, r.dayMin, r.dayMax, p)],
+      ["上限", r.capNote],
+    ];
+    if (r.basis === "dose" && r.tMin !== r.tMax) pairs[2] = ["1日量（上限）", rangeTxt(d, r.dayMax, r.dayMax, p)];
+    L.append(kv(pairs));
+    if (r.basis === "day" && r.tMin !== r.tMax) L.append(el("div", { class: "src", text: "1回量は1日量を" + r.tMin + "〜" + r.tMax + "回で割った範囲" }));
+  }
+  L.append(el("ul", { class: "notes" }, ...d.notes.map(n => el("li", { text: n }))));
+  out.append(L);
+}
+/* ---- check ---- */
+function judge(d, p, r, amt, unit, basis, times) {
+  let mg = unit === p[2] ? amt * p[1] : unit === "μg" ? amt / 1000 : amt;
+  const mgDose = basis === "dose" ? mg : mg / times, mgDay = basis === "dose" ? mg * times : mg;
+  const tol = 1.03, tolLo = 0.97;
+  const res = { mgDose, mgDay, msgs: [] };
+  let lv = "ok";
+  const up = (l) => { const o = { ok: 0, warn: 1, bad: 2 }; if (o[l] > o[lv]) lv = l; };
+  if (r.min == null) { res.level = "bad"; res.msgs.push(r.capNote); return res; }
+  if (times > r.tMax) { up("warn"); res.msgs.push("1日" + times + "回は用法（" + r.timesText + "）より多い回数です"); }
+  if (times < r.tMin && r.basis === "day") { up("warn"); res.msgs.push("用法（" + r.timesText + "）より少ない回数です"); }
+  if (r.basis === "day") {
+    if (mgDay > r.dayLim * tol) { up("bad"); res.msgs.push("1日量が上限（" + dispMg(d, r.dayLim) + "）を超えています"); }
+    else if (mgDay > r.dayMax * tol) { up("warn"); res.msgs.push("1日量が通常量（〜" + dispMg(d, r.dayMax) + "）を超え、上限内です"); }
+    else if (mgDay < r.dayMin * tolLo) { up("warn"); res.msgs.push("1日量が通常量（" + dispMg(d, r.dayMin) + "〜）より少ないです"); }
+  } else {
+    if (mgDose > r.limit * tol) { up("bad"); res.msgs.push("1回量が上限（" + dispMg(d, r.limit) + "）を超えています"); }
+    else if (mgDose > r.dMax * tol) { up("warn"); res.msgs.push("1回量が通常量（" + dispMg(d, r.dMax) + "）を超え、上限内です（適応を確認）"); }
+    else if (mgDose < r.dMin * tolLo) { up("warn"); res.msgs.push("1回量が通常量（" + dispMg(d, r.dMin) + "〜）より少ないです"); }
+    if (r.dayLimit && mgDay > r.dayLimit * tol) { up("bad"); res.msgs.push("1日量が上限（" + dispMg(d, r.dayLimit) + "）を超えています"); }
+  }
+  res.level = lv; if (!res.msgs.length) res.msgs.push("添付文書の通常用量の範囲内です");
+  return res;
+}
+function renderCheck() {
+  const out = $("#cOut"); out.replaceChildren();
+  const d = pState.drug, p = d.products[pState.prod], r = pedCalc(), amt = num("#cAmt"), times = num("#cTimes");
+  if (!r || !(amt > 0) || !(times > 0)) { out.append(el("p", { class: "lead", text: "処方量を入力すると、現在の年齢・体重・薬品で判定します（±3%は許容）。" })); return; }
+  const j = judge(d, p, r, amt, $("#cUnit").value, $("#cBasis").value, times);
+  out.append(resultBlock(d, r, j, num("#pWt")));
+}
+function resultBlock(d, r, j, w) {
+  const wrap = el("div", { style: "display:grid;gap:8px" });
+  const map = { ok: ["ok", "適正"], warn: ["warn", "要確認"], bad: ["bad", "疑義"] };
+  const [k, t] = map[j.level];
+  wrap.append(verdict(k, t, j.msgs.join("／")));
+  const perkg = d.unit === "μg" ? fmt(j.mgDay * 1000 / w, 2) + " μg/kg/日" : fmt(j.mgDay / w, 2) + " mg/kg/日";
+  wrap.append(kv([["換算 1回量", dispMg(d, j.mgDose)], ["換算 1日量", dispMg(d, j.mgDay)], ["体重あたり", perkg]]));
+  return wrap;
+}
+/* =========================================================
+   3. 医療用麻薬
+   ========================================================= */
+// 注射剤：mg/mL と ome(1mgあたりの経口モルヒネ換算mg)
+const INJ = [
+  { id: "mor", name: "モルヒネ塩酸塩注射液", conv: "mor_inj", products: [["10mg/1mL（1%）", 10, 1], ["50mg/5mL（1%）", 50, 5], ["200mg/5mL（4%）", 200, 5]] },
+  { id: "oxy", name: "オキシコドン注射液（オキファスト注）", conv: "oxy_inj", range: [7.5, 250], products: [["10mg/1mL（1%）", 10, 1], ["50mg/5mL（1%）", 50, 5]] },
+  { id: "hm", name: "ヒドロモルフォン注（ナルベイン注）", conv: "hm_inj", products: [["2mg/1mL（0.2%）", 2, 1], ["20mg/2mL（1%）", 20, 2]] },
+  { id: "fen", name: "フェンタニル注射液", conv: "fen_inj", products: [["0.1mg/2mL（0.005%）", 0.1, 2], ["0.25mg/5mL（0.005%）", 0.25, 5], ["0.5mg/10mL（0.005%）", 0.5, 10]] },
+];
+// 経口モルヒネ60mg/日 相当量
+const CONV = [
+  { id: "mor_po", label: "モルヒネ 経口", per60: 60, unit: "mg/日" },
+  { id: "mor_supp", label: "モルヒネ 坐剤", per60: 40, unit: "mg/日" },
+  { id: "mor_inj", label: "モルヒネ 注射（静注・皮下）", per60: 30, unit: "mg/日", note: "経口の1/2〜1/3（20〜30mg）。本ツールは1/2で計算" },
+  { id: "oxy_po", label: "オキシコドン 経口", per60: 40, unit: "mg/日" },
+  { id: "oxy_inj", label: "オキシコドン 注射", per60: 30, unit: "mg/日", note: "経口オキシコドンの3/4" },
+  { id: "hm_po", label: "ヒドロモルフォン 経口", per60: 12, unit: "mg/日" },
+  { id: "hm_inj", label: "ヒドロモルフォン 注射", per60: 2.4, unit: "mg/日", note: "経口ヒドロモルフォンの1/5" },
+  { id: "fen_inj", label: "フェンタニル 注射", per60: 0.6, unit: "mg/日", note: "600μg/日" },
+  { id: "fen_tape1", label: "フェンタニル 1日用テープ（フェントス）", per60: 2, unit: "mg/枚・1日", note: "放出量 約25μg/時。規格 0.5/1/2/4/6/8mg" },
+  { id: "fen_ugh", label: "フェンタニル 貼付剤（放出速度）", per60: 25, unit: "μg/時", note: "デュロテップMTパッチ 4.2mg（3日用）≒25μg/時" },
+  { id: "tap", label: "タペンタドール 経口", per60: 200, unit: "mg/日" },
+  { id: "tram", label: "トラマドール 経口", per60: 300, unit: "mg/日", note: "1日最大400mg" },
+  { id: "cod", label: "コデイン 経口", per60: 360, unit: "mg/日" },
+];
+const convById = id => CONV.find(c => c.id === id);
+const omeOf = (id, dose) => dose * 60 / convById(id).per60;
+const fromOme = (id, ome) => ome * convById(id).per60 / 60;
+
+function fillInj(sel, prodSel, onChange) {
+  INJ.forEach(d => sel.append(el("option", { value: d.id, text: d.name })));
+  const fillP = () => { prodSel.replaceChildren(); const d = INJ.find(x => x.id === sel.value); d.products.forEach((p, i) => prodSel.append(el("option", { value: i, text: p[0] }))); prodSel.value = d.id === "mor" ? 1 : 0; };
+  sel.addEventListener("change", () => { fillP(); onChange(); }); prodSel.addEventListener("change", onChange); fillP();
+}
+function omeVerdict(ome) {
+  if (ome >= 1000) return verdict("bad", "高用量", "経口モルヒネ換算 " + fmt(ome, 0) + " mg/日。処方意図・単位（mg/μg）・規格を必ず確認");
+  if (ome >= 300) return verdict("warn", "要確認", "経口モルヒネ換算 " + fmt(ome, 0) + " mg/日。増量経過・前回量との差を確認");
+  return verdict("info", "換算", "経口モルヒネ換算 " + fmt(ome, 0) + " mg/日");
+}
+function rangeCheck(d, mgDay) {
+  if (!d.range) return null;
+  if (mgDay < d.range[0] || mgDay > d.range[1]) return verdict("warn", "要確認", "添付文書の1日量 " + d.range[0] + "〜" + d.range[1] + "mg の範囲外です");
+  return verdict("ok", "範囲内", "添付文書の1日量 " + d.range[0] + "〜" + d.range[1] + "mg の範囲内");
+}
+/* ---- 3a mix ---- */
+function renderMix() {
+  const out = $("#mOut"); out.replaceChildren();
+  const d = INJ.find(x => x.id === $("#mDrug").value), p = d.products[+$("#mProd").value];
+  const dose = num("#mDose"), rate = num("#mRate"), days = num("#mDays"), cap = num("#mCap");
+  if (!(dose > 0 && rate > 0 && days > 0)) { out.append(verdict("info", "入力", "投与量・流速・日数を入力してください")); return; }
+  const conc = p[1] / p[2];                 // mg/mL of ampoule
+  const totalMl = rate * 24 * days, totalMg = dose * days;
+  const drugMl = totalMg / conc, dilMl = totalMl - drugMl;
+  const amps = totalMg / p[1], ampsWhole = Math.ceil(amps - 1e-9);
+  const finalConc = totalMg / totalMl, mgH = dose / 24;
+  const minRate = dose / conc / 24;
+  if (dilMl < -1e-9) {
+    out.append(verdict("bad", "作成不可", "この規格の原液のままでも流速が足りません。流速を " + fmt(minRate, 2) + " mL/時 以上にするか、高濃度の規格を選んでください"));
+    const alt = d.products.filter(q => q[1] / q[2] > conc);
+    if (alt.length) out.append(el("p", { class: "lead", text: "高濃度規格：" + alt.map(q => q[0]).join("、") }));
+    return;
+  }
+  const L = el("div", { class: "label" });
+  L.append(el("div", { class: "hd" }, el("span", { text: d.name + " " + p[0] }), el("span", { class: "num", text: fmt(dose, 2) + " mg/日 × " + fmt(days, 1) + " 日" })));
+  L.append(el("div", { class: "big", text: "薬液 " + fmt(drugMl, 2) + " mL ＋ 生理食塩液 " + fmt(dilMl, 2) + " mL" }));
+  L.append(el("div", { class: "lead", text: "＝ 全量 " + fmt(totalMl, 1) + " mL　（" + fmt(amps, 2) + " アンプル分 → " + ampsWhole + " A 使用" + (ampsWhole - amps > 1e-6 ? "、残液 " + fmt((ampsWhole - amps) * p[2], 2) + " mL は廃棄" : "") + "）" }));
+  L.append(kv([
+    ["総薬剤量", fmt(totalMg, 2) + " mg"],
+    ["混合後濃度", fmt(finalConc, 3) + " mg/mL"],
+    ["1時間量", fmt(mgH, 3) + " mg/時（" + fmt(rate, 2) + " mL/時）"],
+    ["早送り（1時間量）", fmt(rate, 2) + " mL ＝ " + fmt(mgH, 3) + " mg"],
+    ["経口モルヒネ換算", fmt(omeOf(d.conv, dose), 1) + " mg/日"],
+  ]));
+  if (d.id === "fen") L.append(el("div", { class: "src", text: "フェンタニル：" + fmt(dose * 1000, 0) + " μg/日 ＝ " + fmt(dose * 1000 / 24, 1) + " μg/時" }));
+  out.append(L);
+  const rc = rangeCheck(d, dose); if (rc) out.append(rc);
+  if (cap > 0 && totalMl > cap) out.append(verdict("warn", "容量超過", "全量 " + fmt(totalMl, 1) + " mL が容器 " + cap + " mL を超えます。日数を " + fmt(cap / (rate * 24), 2) + " 日以内にしてください"));
+  if (drugMl < 0.1) out.append(verdict("warn", "計量", "薬液量が0.1mL未満で計量誤差が大きくなります。低濃度規格や総量の見直しを検討してください"));
+  out.append(omeVerdict(omeOf(d.conv, dose)));
+}
+/* ---- 3b check ---- */
+function renderChk() {
+  const out = $("#kOut"); out.replaceChildren();
+  const d = INJ.find(x => x.id === $("#kDrug").value), p = d.products[+$("#kProd").value];
+  const dm = num("#kDrugMl"), dl = num("#kDilMl") || 0, rate = num("#kRate"), tgt = num("#kTarget");
+  if (!(dm > 0 && rate > 0)) { out.append(verdict("info", "入力", "薬液量と流速を入力してください")); return; }
+  const mg = dm * p[1] / p[2], tot = dm + dl, conc = mg / tot, mgH = conc * rate, mgDay = mgH * 24, hrs = tot / rate;
+  const L = el("div", { class: "label" });
+  L.append(el("div", { class: "hd" }, el("span", { text: d.name + " " + p[0] }), el("span", { class: "num", text: "全量 " + fmt(tot, 1) + " mL" })));
+  L.append(el("div", { class: "big", text: fmt(mgDay, 2) + " mg/日" }));
+  L.append(kv([
+    ["含有薬剤量", fmt(mg, 2) + " mg（" + fmt(dm / p[2], 2) + " A）"],
+    ["濃度", fmt(conc, 3) + " mg/mL"],
+    ["1時間量", fmt(mgH, 3) + " mg/時"],
+    ["持続時間", fmt(hrs, 1) + " 時間（" + fmt(hrs / 24, 2) + " 日）"],
+    ["経口モルヒネ換算", fmt(omeOf(d.conv, mgDay), 1) + " mg/日"],
+  ]));
+  out.append(L);
+  if (tgt > 0) {
+    const diff = (mgDay - tgt) / tgt * 100;
+    out.append(Math.abs(diff) <= 2 ? verdict("ok", "一致", "指示量 " + fmt(tgt, 2) + " mg/日 と一致（差 " + fmt(diff, 1) + "%）")
+      : verdict("bad", "不一致", "指示量 " + fmt(tgt, 2) + " mg/日 に対し " + fmt(mgDay, 2) + " mg/日（差 " + (diff > 0 ? "+" : "") + fmt(diff, 1) + "%）。指示どおりにするには流速 " + fmt(tgt / 24 / conc, 2) + " mL/時"));
+  }
+  const rc = rangeCheck(d, mgDay); if (rc) out.append(rc);
+  out.append(omeVerdict(omeOf(d.conv, mgDay)));
+}
+/* ---- 3c switch ---- */
+function swRow(conv = "oxy_po", dose = 40) {
+  const s = el("select", { "aria-label": "現在の薬剤" }); CONV.forEach(c => s.append(el("option", { value: c.id, text: c.label })));
+  s.value = conv;
+  const u = el("span", { class: "src" });
+  const i = el("input", { type: "number", min: "0", step: "0.1", value: String(dose), inputmode: "decimal", "aria-label": "1日量" });
+  const row = el("div", { class: "oprow" }, el("label", { class: "f" }, "現在の薬剤", s), el("label", { class: "f" }, el("span", {}, "量 ", u), i),
+    el("button", { class: "x", title: "削除", "aria-label": "削除", onclick: () => { if ($("#swRows").children.length > 1) { row.remove(); renderSw(); } } }, "×"));
+  const syncU = () => u.textContent = "（" + convById(s.value).unit + "）";
+  s.addEventListener("change", () => { syncU(); renderSw(); }); i.addEventListener("input", renderSw); syncU();
+  $("#swRows").append(row);
+}
+function renderSw() {
+  const out = $("#swOut"); out.replaceChildren();
+  let ome = 0; const parts = [];
+  for (const row of $("#swRows").children) {
+    const id = row.querySelector("select").value, v = parseFloat(row.querySelector("input").value);
+    if (v > 0) { const o = omeOf(id, v); ome += o; parts.push(convById(id).label + " " + fmt(v, 2) + " " + convById(id).unit + " → " + fmt(o, 1)); }
+  }
+  if (!(ome > 0)) { out.append(verdict("info", "入力", "現在の薬剤と量を入力してください")); return; }
+  const to = $("#swTo").value, red = +$("#swRed").value, c = convById(to);
+  const eq = fromOme(to, ome), tgt = eq * (1 - red / 100);
+  const L = el("div", { class: "label" });
+  L.append(el("div", { class: "hd" }, el("span", { text: "合計 経口モルヒネ換算 " + fmt(ome, 1) + " mg/日" }), el("span", { text: red ? red + "%減量" : "等力価" })));
+  L.append(el("div", { class: "big", text: c.label + "　" + fmt(tgt, c.per60 < 5 ? 2 : 1) + " " + c.unit }));
+  const pairs = [["等力価量", fmt(eq, 2) + " " + c.unit]];
+  if (to === "fen_tape1") pairs.push(["近い規格", nearest([0.5, 1, 2, 4, 6, 8], tgt) + " mg（組合せ可）"], ["放出速度", "約 " + fmt(tgt * 12.5, 1) + " μg/時"]);
+  if (to === "fen_ugh") pairs.push(["デュロテップMT", "約 " + fmt(tgt * 4.2 / 25, 2) + " mg（3日用）"], ["フェントス換算", "約 " + fmt(tgt / 12.5, 2) + " mg/日"]);
+  if (to === "fen_inj") pairs.push(["μg 表示", fmt(tgt * 1000, 0) + " μg/日 ＝ " + fmt(tgt * 1000 / 24, 1) + " μg/時"]);
+  if (/_inj$/.test(to)) pairs.push(["1時間量", fmt(tgt / 24, 3) + " mg/時"]);
+  L.append(kv(pairs));
+  L.append(el("ul", { class: "notes" }, ...parts.map(t => el("li", { text: t }))));
+  out.append(L);
+  const inj = INJ.find(d => d.conv === to);
+  if (inj) out.append(el("div", { class: "row" }, el("button", { class: "btn ghost small", onclick: () => { $("#mDrug").value = inj.id; $("#mDrug").dispatchEvent(new Event("change")); $("#mDose").value = +tgt.toFixed(inj.id === "fen" ? 3 : 2); setSub("mix"); renderMix(); } }, "この量で組成を作成")));
+  const tips = ["換算比は目安。不完全な交差耐性・個体差があるため、切り替え後は効果と副作用（眠気・呼吸数）を頻回に評価する",
+    "副作用が理由の切り替えでは、計算量より少ない量で鎮痛が保てることがある（25〜50%減量の記載が多い）",
+    "腎機能障害ではモルヒネ（活性代謝物の蓄積）を避けるか減量を検討",
+    "貼付剤からの切り替えは、剥離後もフェンタニルが残るため開始時期をずらす（施設の手順に従う）",
+    "メサドンは換算が非線形のため本ツールの対象外"];
+  if (to === "tram") tips.unshift("トラマドールは1日400mgが上限。高用量のオピオイドからの切り替え先には不向き");
+  if (to === "tram" && tgt > 400) out.append(verdict("bad", "上限超過", "トラマドールの1日上限400mgを超えます"));
+  out.append(el("ul", { class: "notes" }, ...tips.map(t => el("li", { text: t }))));
+}
+const nearest = (arr, v) => arr.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a);
+function setSub(s) {
+  document.querySelectorAll(".subtabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.sub === s)));
+  ["mix", "chk", "sw"].forEach(x => $("#s-" + x).hidden = x !== s);
+}
+function initOpi() {
+  fillInj($("#mDrug"), $("#mProd"), renderMix); fillInj($("#kDrug"), $("#kProd"), renderChk);
+  ["#mDose", "#mRate", "#mDays", "#mCap"].forEach(id => $(id).addEventListener("input", renderMix));
+  ["#kDrugMl", "#kDilMl", "#kRate", "#kTarget"].forEach(id => $(id).addEventListener("input", renderChk));
+  document.querySelectorAll(".subtabs button").forEach(b => b.addEventListener("click", () => setSub(b.dataset.sub)));
+  CONV.forEach(c => $("#swTo").append(el("option", { value: c.id, text: c.label })));
+  $("#swTo").value = "hm_inj";
+  $("#swTo").addEventListener("change", renderSw); $("#swRed").addEventListener("change", renderSw);
+  $("#swAdd").addEventListener("click", () => { swRow("mor_po", 0); renderSw(); });
+  swRow("oxy_po", 40);
+  const tb = $("#convTbl tbody");
+  CONV.forEach(c => tb.append(el("tr", {}, el("td", { text: c.label }), el("td", { class: "n", text: fmt(c.per60, 2) + " " + c.unit }), el("td", { text: c.note || "" }))));
+  renderMix(); renderChk(); renderSw();
+}
+
+/* ---------- boot ---------- */
+initPed(); initOpi(); renderRecent();
+{ const h = location.hash.slice(1); if (["search", "ped", "opi"].includes(h)) showView(h); }
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").then(reg => {
+      reg.addEventListener("updatefound", () => {
+        const w = reg.installing;
+        w && w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) toast("新しい版があります。アプリを開き直すと反映されます"); });
+      });
+    }).catch(() => {});
+  });
+}
+window.addEventListener("online", () => document.body.classList.remove("offline"));
+window.addEventListener("offline", () => { document.body.classList.add("offline"); toast("オフラインです。計算と検索候補は使えます（PDFは通信が必要）"); });
+</script>
+</body>
+</html>
