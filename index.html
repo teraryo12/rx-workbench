@@ -136,6 +136,7 @@ th{color:var(--muted);font-weight:700;font-size:.78rem}
 .disclaimer{font-size:.78rem;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;margin-top:8px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:.86rem;z-index:20;max-width:90vw}
 @media (prefers-reduced-motion:no-preference){.label,.verdict{animation:in .18s ease-out}@keyframes in{from{transform:translateY(3px);opacity:.6}}}
+form.search{margin:0}
 </style>
 </head>
 <body>
@@ -162,11 +163,11 @@ th{color:var(--muted);font-weight:700;font-size:.78rem}
     <p class="lead">頭文字や名前の一部（ひらがな・カタカナ可）を入れると候補が出ます。販売名・一般名・メーカー名で探せ、空白で区切ると絞り込めます（例：あむろ たけだ）。</p>
   </div>
   <div class="panel">
-    <div class="search">
+    <form class="search" id="qForm" action="#" role="search">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
       <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="例：かろ ／ あむろ たけだ ／ ろきそ さわい" aria-label="薬品名" aria-controls="sugg">
       <button type="button" class="clear" id="qClear" aria-label="入力をすべて消去" title="入力をすべて消去" hidden><span>✕</span></button>
-    </div>
+    </form>
     <ul class="sugg" id="sugg" role="listbox" hidden></ul>
     <div id="drugcard" class="drugcard" hidden></div>
     <div id="recentWrap" hidden><h3>最近の検索</h3><div class="chips" id="recent"></div></div>
@@ -399,9 +400,17 @@ $("#q").addEventListener("keydown", e => {
   const n = suggList.length + 1;
   if (e.key === "ArrowDown") { suggIdx = (suggIdx + 1) % n; renderSugg(); e.preventDefault(); }
   else if (e.key === "ArrowUp") { suggIdx = (suggIdx - 1 + n) % n; renderSugg(); e.preventDefault(); }
-  else if (e.key === "Enter") { const pr = suggList[suggIdx] || (suggIdx === -1 && suggList[0]); if (pr) pick(pr); else if ($("#q").value.trim()) pickFree($("#q").value.trim()); e.preventDefault(); }
+  else if (e.key === "Enter") { if (e.isComposing || e.keyCode === 229) return; e.preventDefault(); submitSearch(); }
   else if (e.key === "Escape") { $("#sugg").hidden = true; }
 });
+// iPhone でも確実にキーボードを閉じる（一瞬 readonly にしてからフォーカスを外す）
+function hideKb() {
+  const q = $("#q"); q.setAttribute("readonly", ""); q.blur();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  setTimeout(() => q.removeAttribute("readonly"), 300);
+}
+function submitSearch() { const pr = suggList[suggIdx] || (suggIdx === -1 && suggList[0]); if (pr) pick(pr); else if ($("#q").value.trim()) pickFree($("#q").value.trim()); else hideKb(); }
+$("#qForm").addEventListener("submit", e => { e.preventDefault(); submitSearch(); });
 $("#q").addEventListener("blur", () => setTimeout(() => $("#sugg").hidden = true, 120));
 const gq = s => "https://www.google.com/search?q=" + encodeURIComponent(s);
 const PMDA = "https://www.pmda.go.jp/PmdaSearch/iyakuDetail/";
@@ -412,7 +421,7 @@ function pedLink(card, name, generic) {
 }
 function pick(pr) {
   const [n, g, c, pid, d, ifs, gc, , kind, price, keika, note] = pr;
-  $("#sugg").hidden = true; $("#q").value = n; syncClear(); $("#q").blur();
+  $("#sugg").hidden = true; $("#q").value = n; syncClear(); hideKb();
   const card = $("#drugcard"); card.replaceChildren(); card.hidden = false;
   const meta = el("div", { class: "meta" });
   if (kind === 1) meta.append(el("span", { class: "pill sen", text: "先発品" }));
@@ -436,7 +445,7 @@ function pick(pr) {
   saveRecent({ n, c });
 }
 function pickFree(q) {
-  $("#sugg").hidden = true; $("#q").blur();
+  $("#sugg").hidden = true; hideKb();
   const card = $("#drugcard"); card.replaceChildren(); card.hidden = false;
   card.append(el("div", { class: "nm", text: q }), el("p", { class: "lead", text: "収載データにない名称です。Webで探します。" }));
   card.append(el("div", { class: "row" }, ext("btn", gq("site:pmda.go.jp " + q + " 添付文書"), "添付文書を探す"), ext("btn ghost", gq(q + " インタビューフォーム filetype:pdf"), "インタビューフォームを探す")));
@@ -790,8 +799,12 @@ if ("serviceWorker" in navigator) {
         const w = reg.installing;
         w && w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) toast("新しい版があります。アプリを開き直すと反映されます"); });
       });
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
     }).catch(() => {});
   });
+  // 新しい版に切り替わったら自動で読み込み直す（初回インストール時は除く）
+  let hadCtrl = !!navigator.serviceWorker.controller, reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadCtrl && !reloaded) { reloaded = true; location.reload(); } hadCtrl = true; });
 }
 window.addEventListener("online", () => document.body.classList.remove("offline"));
 window.addEventListener("offline", () => { document.body.classList.add("offline"); toast("オフラインです。計算と検索候補は使えます（PDFは通信が必要）"); });

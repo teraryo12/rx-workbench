@@ -1,5 +1,5 @@
 // Rx ワークベンチ service worker
-const VERSION = "rx-v6";
+const VERSION = "rx-v7";
 const SHELL = ["./", "./index.html", "./pmda.json", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
@@ -12,7 +12,7 @@ self.addEventListener("activate", e => {
 // 通信があれば最新を取り、3秒で返らなければ保存版を使う
 function networkFirst(req) {
   return caches.open(VERSION).then(cache => {
-    const net = fetch(req).then(res => { if (res && res.ok) cache.put(req, res.clone()); return res; });
+    const net = fetch(req, { cache: "no-cache" }).then(res => { if (res && res.ok) cache.put(req, res.clone()); return res; });
     const timeout = new Promise(r => setTimeout(r, 3000)).then(() => cache.match(req, { ignoreSearch: true }));
     return Promise.race([net.catch(() => cache.match(req, { ignoreSearch: true })), timeout.then(m => m || net)])
       .then(res => res || cache.match("./index.html"));
