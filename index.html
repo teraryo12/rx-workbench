@@ -347,7 +347,7 @@ function buildIndex() {
     return { pr, name, ny, gen, all: [name, toKata(yomi(pr[0])), gen, toKata(yomi(pr[1])), toKata(pr[2]), toKata(yomi(pr[2])), pre, ...extra].join("|"), extra };
   });
 }
-fetch("pmda.json").then(r => r.json()).then(j => { PRODUCTS = j.items; PMDA_DATE = j.date; buildIndex(); $("#dataNote").textContent = "薬価基準収載 全" + PRODUCTS.length.toLocaleString() + " 品目（" + PMDA_DATE + "）"; if ($("#q").value.trim()) renderSugg(); })
+fetch("pmda.json").then(r => r.json()).then(j => { PRODUCTS = j.items; PMDA_DATE = j.date; buildIndex(); const main = PRODUCTS.filter(x => !x[11]).length; $("#dataNote").textContent = "検索対象 " + PRODUCTS.length.toLocaleString() + " 件（薬価基準収載品目リスト " + main.toLocaleString() + " 品目＋統一名収載品の各社製品など／" + PMDA_DATE + "）"; if ($("#q").value.trim()) renderSugg(); })
   .catch(() => { $("#dataNote").textContent = "製品データを読み込めませんでした。候補なしで検索できます。"; });
 let suggIdx = -1, suggList = [];
 // 空白区切りの各語がすべて含まれる製品を返す（ひらがな・カタカナ・半角/全角を区別しない）

@@ -28,7 +28,9 @@ def parse(code):
         pm = re.search(r"ResultDataSetPDF/([\w-]+)'>PDF\((\d{4})年(\d{2})月(\d{2})日\)", r)
         ifs = list(dict.fromkeys(re.findall(r"href='(https://www\.info\.pmda\.go\.jp/go/interview/[^']+\.pdf)'", r)))
         comp = html.unescape(re.sub('<[^>]+>', ' ', tds[1])).strip()
-        docs.append(dict(raw=[x.strip() for x in names.split('／') if x.strip()], names=[norm(x) for x in names.split('／')], pid=pm.group(1) if pm else '', date=f'{pm.group(2)}/{pm.group(3)}/{pm.group(4)}' if pm else '', ifs=ifs, comp=comp))
+        raw = [x.strip() for x in names.split('／') if x.strip() and len(norm(x)) >= 4 and not re.fullmatch(r'[\d.]+(ML|G|MG|%|L|単位)?', norm(x)) and not re.match(r'^[\d.]+\s', unicodedata.normalize('NFKC', x.strip()))]
+        alln = [norm(x) for x in names.split('／')]
+        docs.append(dict(raw=raw, names=alln + [re.sub(r'\(.*?\)$', '', x) for x in alln], pid=pm.group(1) if pm else '', date=f'{pm.group(2)}/{pm.group(3)}/{pm.group(4)}' if pm else '', ifs=ifs, comp=comp))
     return docs
 FORMS = ['口腔内崩壊錠', 'OD錠', '腸溶錠', '錠', 'カプセル', '細粒', '顆粒', '散', 'シロップ', 'ドライシロップ', '坐剤', '注', '軟膏', 'クリーム', 'ローション', 'テープ', 'パップ', '点眼', '液', '原末']
 def nums(s): return set(re.findall(r'\d+(?:\.\d+)?(?:mg|g|%|mL|μg)?', unicodedata.normalize('NFKC', s).replace(',', '')))
@@ -37,7 +39,7 @@ def pick_unified(name, unified):
     n = unicodedata.normalize('NFKC', name)
     form = next((f for f in FORMS if f in n), None)
     if form == 'OD錠' or form == '口腔内崩壊錠': form = '口腔内崩壊錠'
-    c = [u for u in unified if form and form in unicodedata.normalize('NFKC', u[0])] or unified
+    c = [u for u in unified if form and form in unicodedata.normalize('NFKC', u[0]) and (form != '錠' or not re.search('口腔内崩壊|OD|腸溶', unicodedata.normalize('NFKC', u[0])))] or unified
     nn = {x for x in nums(n) if not x.isdigit() or len(x) > 1}
     c2 = [u for u in c if nn and nn <= nums(u[0] + ' ' + u[12])]
     return c2 or c
