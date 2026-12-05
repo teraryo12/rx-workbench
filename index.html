@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d6b5c" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#18201e" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light only">
 <meta name="description" content="薬剤師向け：添付文書・IF検索、小児用量計算、医療用麻薬の組成作成・換算">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
@@ -17,25 +17,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <style>
-/* Layout: one narrow working column, sticky tab rail on top; results read like a dispensing label */
+/* Layout: home screen of three stacked buttons; each tool opens full-width with a back bar. Always light. */
 :root{
-  --bg:#f3f5f4; --surface:#ffffff; --sunk:#e8ecea; --ink:#17211e; --muted:#5b6964; --line:#cdd6d2;
+  --bg:#ffffff; --surface:#ffffff; --sunk:#eef2f0; --ink:#17211e; --muted:#5b6964; --line:#cdd6d2;
   --accent:#0d6b5c; --accent-ink:#ffffff; --accent-soft:#d9efe9;
   --ok:#1d7a3e; --ok-bg:#e1f3e6; --warn:#8a5a00; --warn-bg:#fbefd2; --bad:#b3261e; --bad-bg:#fbe3e1; --info-bg:#e6eef7; --info:#24507a;
   --f-body:"BIZ UDPGothic","Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;
   --f-num:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
   --r:10px;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0f1514; --surface:#18201e; --sunk:#202a27; --ink:#e4ece9; --muted:#9aaaa4; --line:#2f3b38;
-  --accent:#4cc2a9; --accent-ink:#062520; --accent-soft:#173a33;
-  --ok:#6fd08f; --ok-bg:#16301f; --warn:#f0c065; --warn-bg:#352a10; --bad:#ff8a80; --bad-bg:#3a1714; --info-bg:#172635; --info:#9cc4ea;
-  color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0f1514; --surface:#18201e; --sunk:#202a27; --ink:#e4ece9; --muted:#9aaaa4; --line:#2f3b38;
-  --accent:#4cc2a9; --accent-ink:#062520; --accent-soft:#173a33;
-  --ok:#6fd08f; --ok-bg:#16301f; --warn:#f0c065; --warn-bg:#352a10; --bad:#ff8a80; --bad-bg:#3a1714; --info-bg:#172635; --info:#9cc4ea;
-  color-scheme:dark}
+:root{color-scheme:light}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -46,15 +37,24 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:1
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
 .wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
-header.top .wrap{padding-block:10px 0}
+header.top .wrap{padding-block:4px}
 .brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .brand h1{font-size:1.15rem;margin:0;letter-spacing:.02em}
 .brand h1 b{color:var(--accent)}
 .brand small{color:var(--muted);font-size:.78rem}
-nav.tabs{display:flex;gap:4px;margin-top:8px;overflow-x:auto}
-nav.tabs button{flex:1 0 auto;border:0;background:none;color:var(--muted);font:inherit;font-weight:700;font-size:.92rem;padding:10px 12px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
-nav.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
-nav.tabs button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.topbar{display:flex;align-items:center;gap:8px;min-height:52px}
+.back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--accent);font:inherit;font-weight:700;font-size:.95rem;padding:10px 8px 10px 0;cursor:pointer}
+.back svg{flex:none}
+.home{display:grid;gap:14px;padding-top:22px}
+.home .hello{color:var(--muted);font-size:.86rem;margin:0}
+.homebtn{display:flex;align-items:center;gap:16px;width:100%;text-align:left;border:1.5px solid var(--line);border-radius:16px;background:var(--surface);padding:20px 18px;cursor:pointer;font:inherit;color:var(--ink);box-shadow:0 1px 0 var(--line)}
+.homebtn:active{background:var(--accent-soft);border-color:var(--accent)}
+.homebtn .ic{flex:none;width:56px;height:56px;border-radius:14px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+.homebtn .tx{display:grid;gap:2px;min-width:0}
+.homebtn b{font-size:1.15rem}
+.homebtn small{color:var(--muted);font-size:.82rem;line-height:1.5}
+.homebtn .chev{margin-left:auto;color:var(--muted);flex:none}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 section.view{display:grid;gap:16px;padding-top:18px}
 h2{font-size:1.05rem;margin:0}
 h3{font-size:.95rem;margin:0 0 6px}
@@ -127,19 +127,32 @@ th{color:var(--muted);font-weight:700;font-size:.78rem}
 </head>
 <body>
 <header class="top">
-  <div class="wrap">
-    <div class="brand"><h1><b>Rx</b> ワークベンチ</h1><small>添付文書検索 ／ 小児用量 ／ 医療用麻薬</small></div>
-    <nav class="tabs" role="tablist">
-      <button role="tab" id="t-search" aria-selected="true" data-view="search">添付文書・IF</button>
-      <button role="tab" id="t-ped" aria-selected="false" data-view="ped">小児用量</button>
-      <button role="tab" id="t-opi" aria-selected="false" data-view="opi">医療用麻薬</button>
-    </nav>
+  <div class="wrap topbar">
+    <button class="back" id="backBtn" hidden aria-label="ホームに戻る"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>ホーム</button>
+    <div class="brand"><h1 id="pageTitle"><b>Rx</b> ワークベンチ</h1></div>
   </div>
 </header>
 
 <main class="wrap">
+<!-- ============ HOME ============ -->
+<section class="home" id="v-home">
+  <p class="hello">使う機能を選んでください</p>
+  <button class="homebtn" data-go="search">
+    <span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><circle cx="11.5" cy="14.5" r="2.5"/><path d="m13.5 16.5 2 2"/></svg></span>
+    <span class="tx"><b>添付文書・IF 検索</b><small>薬品名の一部やひらがなで検索して、PDFを直接開く</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+  </button>
+  <button class="homebtn" data-go="ped">
+    <span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="3"/><path d="M12 9v7M8 12h8M9 21l3-5 3 5"/></svg></span>
+    <span class="tx"><b>小児用量</b><small>年齢・体重から1回量・1日量と製剤量を計算、処方量を判定</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+  </button>
+  <button class="homebtn" data-go="opi">
+    <span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2l4 4M17 7l3-3M19 9 8.7 19.3a2.4 2.4 0 0 1-3.4 0l-.6-.6a2.4 2.4 0 0 1 0-3.4L15 5"/><path d="m9 11 4 4M5 19l-3 3"/></svg></span>
+    <span class="tx"><b>医療用麻薬</b><small>持続注射の組成作成・量のチェック・オピオイドスイッチ</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+  </button>
+</section>
+
 <!-- ============ 1. SEARCH ============ -->
-<section class="view" id="v-search">
+<section class="view" id="v-search" hidden>
   <div>
     <h2>添付文書・インタビューフォーム検索</h2>
     <p class="lead">頭文字や名前の一部（ひらがな・カタカナ可）を入れると候補が出ます。販売名・一般名・メーカー名で探せ、空白で区切ると絞り込めます（例：あむろ たけだ）。</p>
@@ -272,14 +285,22 @@ const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? 
 function verdict(kind, tag, text) { return el("div", { class: "verdict v-" + kind }, el("span", { class: "tag", text: tag }), el("span", { text })); }
 function kv(pairs) { const dl = el("dl", { class: "kv" }); for (const [k, v] of pairs) dl.append(el("dt", { text: k }), el("dd", { text: v })); return dl; }
 
-/* ---------- tabs ---------- */
-function showView(v) {
-  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
-  ["search", "ped", "opi"].forEach(x => $("#v-" + x).hidden = x !== v);
-  if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
+/* ---------- screens ---------- */
+const VIEWS = { search: "添付文書・IF 検索", ped: "小児用量", opi: "医療用麻薬" };
+function render(v) {
+  if (!VIEWS[v]) v = "home";
+  $("#v-home").hidden = v !== "home";
+  Object.keys(VIEWS).forEach(x => $("#v-" + x).hidden = x !== v);
+  $("#backBtn").hidden = v === "home";
+  $("#pageTitle").replaceChildren(...(v === "home" ? [el("b", { text: "Rx" }), " ワークベンチ"] : [VIEWS[v]]));
+  window.scrollTo(0, 0);
 }
-document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
-window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["search", "ped", "opi"].includes(h)) showView(h); });
+function showView(v) { if (location.hash !== "#" + v) location.hash = v; else render(v); }
+function goHome() { if (history.state && history.state.fromHome) history.back(); else { history.replaceState(null, "", location.pathname); render("home"); } }
+document.querySelectorAll(".homebtn").forEach(b => b.addEventListener("click", () => { history.pushState({ fromHome: true }, "", "#" + b.dataset.go); render(b.dataset.go); }));
+$("#backBtn").addEventListener("click", goHome);
+window.addEventListener("popstate", () => render(location.hash.slice(1)));
+window.addEventListener("hashchange", () => render(location.hash.slice(1)));
 
 /* =========================================================
    1. 添付文書・IF 検索
@@ -742,7 +763,7 @@ function initOpi() {
 
 /* ---------- boot ---------- */
 initPed(); initOpi(); renderRecent();
-{ const h = location.hash.slice(1); if (["search", "ped", "opi"].includes(h)) showView(h); }
+render(location.hash.slice(1));
 </script>
 
 <script>
